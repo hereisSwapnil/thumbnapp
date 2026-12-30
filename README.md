@@ -4,6 +4,15 @@
 
 An Android-first concept for offline dictation from a floating button. The user keeps their current input method. Kip, a sleeping thumb, appears near supported editors. Tap to start, tap stop to insert, then decide whether to send.
 
+## Before Android development
+
+Start with the [phased delivery plan](docs/delivery.md). Current stage is design and planning. Validate safe editor access and microphone lifecycle before integrating speech.
+
+- [Architecture and language choices](docs/architecture.md) and [decision records](docs/adr/README.md)
+- [Screen-by-screen implementation](docs/screen-map.md) and [visual system](docs/design.md)
+- [Testing, measurable gates and evidence template](docs/verification.md)
+- [Platform feasibility notes and policy sources](docs/android-plan.md)
+
 ## Start here
 
 Open [Thumbnapp.html](Thumbnapp.html) directly in a browser. It bundles its own fonts, vectors and scripts. No account, server or network required.
