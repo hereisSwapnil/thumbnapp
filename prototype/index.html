@@ -1,0 +1,162 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Thumbnapp — design playground</title>
+<style>
+@font-face{font-family:Display;src:url(../brand/fonts/bricolage-grotesque.woff2)}@font-face{font-family:Body;src:url(../brand/fonts/manrope.woff2)}
+:root{--ink:#41192f;--butter:#ffce70;--paper:#fffcf5;--oat:#fff6dc;--pink:#ffbbcf;--mint:#badace;--line:#41192f26;--soft:#715665;--display:Display,Arial,sans-serif;--body:Body,Arial,sans-serif}*{box-sizing:border-box}body{margin:0;font:15px var(--body);color:var(--ink)}button,textarea,select{font:inherit;color:inherit;background:none;padding:0;border:none}button,select{cursor:pointer}button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #a64d24;outline-offset:1px}button:active{transform:scale(.97)}button{touch-action:manipulation}button:disabled{cursor:default}img,svg{display:block}h1,h2,h3,p{margin:0}h1,h2,h3,strong{font-family:var(--display);letter-spacing:-.045em;line-height:1.02;font-weight:800}main{max-width:980px;margin:auto}header,.row,nav,.side,.controls,.status,.top,.keyrow,.tools{display:flex;align-items:center}header,.row,.status,.top{justify-content:space-between}
+header{padding:15px 3%;background:var(--paper);border-bottom:1px solid var(--line)}header img{width:clamp(142px,26%,225px)}nav{gap:5px}nav button{font-size:14px;font-weight:750;padding:9px 14px;border-radius:30px}nav button[aria-selected=true]{background:var(--ink);color:var(--paper)}
+#stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,45%);background:var(--butter);position:relative;overflow:hidden}
+.copy{padding:38px 0 30px 8%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}h1{font-size:clamp(40px,6.2vw,66px);line-height:.98;letter-spacing:-.05em}.copy p{font-weight:580;line-height:1.5;font-size:16px;margin:18px 0 0;max-width:31ch}.hero{position:relative;width:94%;max-width:390px;aspect-ratio:1.32;margin:10px 0 0}.hero>svg{width:100%;position:absolute;inset:0}.hero img{width:66%;position:absolute;left:16%;top:0}.controls{gap:9px;margin-top:13px;flex-wrap:wrap}.pill,.cta{border-radius:28px;font-weight:740;font-size:14px;padding:11px 16px;background:var(--ink);color:var(--paper)}.pill.alt{background:transparent;color:var(--ink);border:1.5px solid}
+.device{padding:24px 15px 24px 0;display:grid;place-items:center;position:relative}
+.phone{width:100%;max-width:352px;background:#fff;height:612px;border:6px solid #2a1721;border-radius:37px;overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 12px 0 #6029371c,0 16px 40px #56222420;color:#24292e;font-size:14px}
+.status{height:34px;flex:none;padding:3px 21px 0;font:bold 12px Arial}.status:before{content:'';position:absolute;top:9px;left:calc(50% - 5px);width:10px;height:10px;border-radius:50%;background:#24141c}.status span{display:flex;align-items:center;gap:5px}.gesture{height:18px;display:grid;place-items:center;background:inherit}.gesture:after{content:'';width:93px;height:4px;background:currentColor;border-radius:4px}
+#chat,#app{flex:1;min-height:0;display:flex;flex-direction:column}#chat{font:15px Arial,sans-serif}.top{padding:8px 14px 10px;border-bottom:1px solid #e8e9ed}.side{gap:10px}.avatar{background:#ffd2b4;padding:10px;border-radius:50%;font-weight:bold;color:#713621;line-height:1}.top b{font-size:16px}.history{flex:1;padding:17px 14px 0;overflow:auto}.history time{display:block;text-align:center;color:#686c72;font-size:11px;margin-bottom:14px}.msg{background:#eff1f5;max-width:83%;width:fit-content;padding:10px 13px;border-radius:17px 17px 17px 4px;line-height:1.3;margin-bottom:7px}.mine{background:#d8e8ff;margin-left:auto;border-radius:17px 17px 4px 17px}
+#zone{position:relative;min-height:68px;display:flex;flex-direction:column;justify-content:center;margin:0 10px}.tip{text-align:right;font:750 13px var(--body);color:var(--ink);padding-right:69px;display:flex;align-items:center;gap:6px;justify-content:flex-end}.tip.left{padding:0 0 0 67px;flex-direction:row-reverse;justify-content:flex-end}.tip.left svg{transform:scaleX(-1)}
+#bubble{position:absolute;width:54px;height:54px;top:7px;right:3px;border-radius:50%;touch-action:none;box-shadow:0 3px 9px #43172831;cursor:grab;background:var(--butter)}#bubble img{width:100%}#bubble i{position:absolute;right:-2px;bottom:-1px;border-radius:50%;background:var(--ink);color:white;padding:4px}#bubble i svg{width:13px;height:13px}
+#rec{background:var(--ink);border-radius:40px;color:var(--butter);display:flex;align-items:center;gap:6px;height:56px;padding:4px 5px;animation:open .22s ease-out}#rec button{height:46px;min-width:46px;display:grid;place-items:center;border-radius:100%}#stop{background:var(--butter);color:var(--ink)}#stop:after{content:'';height:16px;width:16px;background:currentColor;border-radius:4px}#timer{font-size:13px;font-variant-numeric:tabular-nums}.bars{flex:1;display:flex;justify-content:space-evenly;align-items:center;overflow:hidden}.bars i{width:3px;flex:none;border-radius:4px;background:var(--butter);animation:voice .44s infinite ease-in-out alternate}
+#result{align-self:center;display:flex;align-items:center;gap:9px;color:var(--ink);background:var(--oat);border-radius:35px;padding:4px 15px 4px 8px;font:700 13px var(--body)}#result img{width:43px}#result button{font-weight:800;text-decoration:underline;padding:9px 0}
+.compose{display:flex;align-items:center;gap:8px;padding:6px 10px 9px}.compose textarea{background:#f1f3f6;flex:1;min-width:0;border-radius:21px;resize:none;height:42px;line-height:19px;padding:11px 14px}.compose button{background:#d9e7fb;border-radius:50%;padding:10px;color:#193c65}.compose button:disabled{color:#737b85;background:#eaeef3}
+#board{background:#e7eaf0;padding:3px 4px 0}.tools{height:37px;justify-content:space-around;color:#505962;font-size:13px}.keyrow{gap:3px;margin-bottom:5px}.keyrow:nth-child(3){margin-inline:5%}.keyrow button{background:white;border-radius:6px;height:39px;flex:1;font-size:18px;min-width:0;box-shadow:0 1px #c6cbd3}.keyrow .fn{background:#cfd7e2;flex:1.5;font-size:14px}.keyrow .space{flex:5;font-size:12px}.keyrow button:active{background:#c6d9f6}.keyrow:last-child{margin-bottom:0}#chat+.gesture{background:#e7eaf0}
+footer{background:var(--paper);padding:12px 3%;font-size:13px;line-height:1.5;color:var(--soft)}
+[hidden]{display:none!important}@keyframes open{from{transform:scaleX(.35);opacity:.3}}@keyframes voice{from{transform:scaleY(.2)}to{transform:scaleY(1)}}
+#app{background:var(--paper);color:var(--ink);overflow-y:auto;padding:12px 20px 20px;gap:13px}#app .row{min-height:40px;font-weight:700}#app .row button{font-weight:750;padding:8px 0}#app img{width:58%;margin:auto;max-height:168px}#app img{min-height:0;object-fit:contain;flex-shrink:1}#app>*:not(img){flex-shrink:0}#app:has(#consent){gap:9px}#app:has(#consent) h2{font-size:27px}#app:has(#consent) img{max-height:96px}#app:has(#consent) label{padding:9px 0}#app h2{font-size:34px;letter-spacing:-.052em}#app p{line-height:1.45;font-size:14px}#app .cta{padding:16px;width:100%;font-size:15px;margin-top:auto}#app .cta:disabled{opacity:.4}#app .link{font-weight:750;min-height:36px;text-decoration:underline}#app label{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:14px 0;font-weight:700}#app input{accent-color:var(--ink);width:21px;height:21px;flex:none}#app select{font-size:14px}#app small{line-height:1.4;color:var(--soft)}.setting{display:flex;align-items:center;gap:14px;padding:15px 0;border-top:1px solid var(--line);font-weight:750;text-align:left}.setting span{margin-left:auto}.setting svg{width:22px}
+#brand{background:var(--paper);padding:4%}#brand h2{font-size:32px;margin:25px 0 14px}.identity{background:var(--butter);border-radius:16px;padding:7%;display:flex;justify-content:center}.identity img{width:95%}.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.grid div{border-radius:14px;background:var(--oat);padding:10px 5px 14px;text-align:center;font-weight:740;font-size:13px}.grid img{width:88%;margin:0 auto 6px}.palette{display:flex;flex-wrap:wrap;gap:7px}.palette div{flex:1;padding:16px 10px;border-radius:12px;font-size:13px;min-width:92px}.palette b{display:block;margin-bottom:5px}#brand p{line-height:1.55;margin:13px 0}.icons{display:flex;align-items:center;gap:16px}.icons img{width:20%;max-width:104px}.icons img:nth-child(2){width:54px}.icons img:nth-child(3){width:32px}
+@media(max-width:670px){#stage{display:flex;flex-direction:column}.copy{padding:18px 5% 0;position:relative}.hero{position:absolute;right:1%;top:9px;width:32%;margin:0}.copy p{font-size:13px;margin-top:9px;max-width:66%}h1{font-size:clamp(25px,7vw,38px)}.device{padding:14px 8px 20px}.controls{margin-top:12px}.pill{font-size:12px;padding:8px 12px}header{padding:13px 3%}header img{width:39%}nav{gap:1px}nav button{padding:8px 7px;font-size:12px}.grid{grid-template-columns:repeat(3,1fr)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<main>
+<header><img src="../brand/logos/wordmark.svg" alt="Thumbnapp"><nav aria-label="Design views"><button aria-selected="true" data-view="demo">Demo</button><button data-view="app">App</button><button data-view="brand">Brand</button></nav></header>
+<div id="stage">
+<div class="copy"><h1 id="title">Keep your<br>keyboard.<br>Retire your<br>thumbs.</h1>
+<div class="hero"><svg viewBox="0 0 300 225" aria-hidden="true"><ellipse cx="146" cy="195" rx="76" ry="7" fill="#efaf48"/><path d="M35 65Q38 84 52 85Q38 86 35 105Q32 86 18 85Q32 84 35 65M256 118Q259 134 272 136Q259 138 256 154Q253 138 240 136Q253 134 256 118M235 15Q237 27 247 29Q237 30 235 43Q233 30 223 29Q233 27 235 15" fill="#fff6dc"/><g fill="none" stroke="#41192f" stroke-width="3.5" stroke-linecap="round"><path d="M41 139l-13 6m19 5-9 11M249 85l13-10m-8 20 16-4"/></g></svg><img id="hero" src="../motion/sleep.svg" alt="Kip, a sleeping thumb in a nightcap"></div>
+<p id="lead">Tap Kip to try a sample reply. Drag him to either side of your keyboard.</p>
+<div class="controls"><button id="primary" class="pill">Try the mic</button><button id="secondary" class="pill alt">Reset demo</button></div></div>
+<div class="device"><div class="phone">
+<div class="status">9:41<span><svg width="51" height="14" viewBox="0 0 51 14" fill="currentColor"><path d="M0 12L12 2V12ZM16 4Q24-2 32 4L24 13Z"/><rect x="36" y="3" width="14" height="9" rx="2"/></svg></span></div>
+<div id="chat"><div class="top"><div class="side"><span class="avatar">M</span><b>Mira</b></div><span aria-hidden="true">•••</span></div>
+<div class="history"><time>Today, 9:41 am</time><div class="msg">Are we still on for chai?</div><div class="msg">I can grab a table.</div></div>
+<div id="zone">
+<div class="tip"><span>Tap Kip</span><svg width="36" height="21" viewBox="0 0 36 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 5Q12 21 32 9M22 6L33 9L27 18"/></svg></div>
+<button id="bubble" aria-label="Start sample dictation"><img src="../brand/icons/bubble.svg" draggable="false" alt=""><i><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="6" height="12" rx="3" fill="currentColor"/><path d="M3 10a7 7 0 0 0 14 0M10 16v4"/></svg></i></button>
+<div id="rec" hidden><button id="cancel" aria-label="Discard sample"><svg width="18" height="18" stroke="currentColor" stroke-width="2.4"><path d="M2 2L16 16M2 16L16 2"/></svg></button><span id="timer">0:00</span><div class="bars"></div><button id="stop" aria-label="Stop and insert"></button></div>
+<div id="result" hidden><img alt="" id="mood"><span role="status"></span><button id="undo">Undo</button></div>
+</div>
+<div class="compose"><textarea aria-label="Draft" rows="1" placeholder="Message" inputmode="none"></textarea><button id="send" aria-label="Add message to mock conversation" disabled><svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M3 3L23 12L3 21V14L16 12L3 10Z"/></svg></button></div>
+<div id="board"></div></div><div class="gesture"></div>
+<div id="app" hidden></div><div class="gesture" hidden></div>
+</div></div></div>
+<div id="brand" hidden><div class="identity"><img src="../brand/logos/horizontal.svg" alt="Thumbnapp with Kip"></div>
+<h2>One thumb, three sizes.</h2><div class="icons"><img src="../brand/icons/launcher.svg" alt="Launcher"><img src="../brand/icons/bubble.svg" alt="Bubble"><img src="../brand/icons/bubble.svg" alt="Compact"></div>
+<p>Keep the nightcap on the launcher. Use the simpler face on the floating button, with a mic badge for the action.</p>
+<h2>Kip in motion</h2><div class="grid"></div><h2>Colors</h2><div class="palette"></div>
+<h2>Give your thumbs the day off.</h2><p>Bricolage Grotesque 800 for headlines. Manrope for labels, instructions and settings. Keep jokes out of permission requests.</p></div>
+<footer>Interactive concept. Uses sample text only. No recording, system changes or outgoing messages.</footer></main>
+<script>
+const $=q=>document.querySelector(q),all=q=>[...document.querySelectorAll(q)],d=$('textarea'),bubble=$('#bubble'),tip=$('.tip'),hero=$('#hero'),app=$('#app'),primary=$('#primary'),secondary=$('#secondary')
+const motion=name=>'../motion/'+name+'.svg',still=name=>'../brand/kip/'+name+'.svg'
+let live=false,pending=false,interval,delay,done,view='demo',left=false,shift=false,num=false,page=0,snapshot,quiet=matchMedia('(prefers-reduced-motion: reduce)').matches,guide=true
+function mood(name){return quiet?still(name):motion(name)}
+let paused=false;const initialTitle=$('#title').innerHTML,initialLead=$('#lead').textContent
+const modes='sleep snore ready listening thinking happy confused sad party reading setup privacy stretch wave vacation'.split(' ')
+function gallery(){
+ $('.grid').innerHTML=modes.map(m=>'<div><img src="'+mood(m)+'" alt="">'+m[0].toUpperCase()+m.slice(1)+'</div>').join('')
+}
+gallery()
+const colors={Butter:'#FFCE70',Plum:'#41192F',Cream:'#FFF6DC',Peach:'#FFAB89',Mint:'#BADACE',Lilac:'#CFC2F9'}
+$('.palette').innerHTML=Object.entries(colors).map(([k,v])=>'<div style="background:'+v+';color:'+(k==='Plum'?'white':'var(--ink)')+'"><b>'+k+'</b>'+v+'</div>').join('')
+$('.bars').innerHTML=Array.from({length:28},(_,i)=>'<i style="height:'+(6+Math.abs(Math.sin(i*.59)*Math.cos(i*.21))*29)+'px;animation-delay:-'+i*.073+'s"></i>').join('')
+function align(){bubble.style.left=left?'3px':'auto';bubble.style.right=left?'auto':'3px';tip.classList.toggle('left',left);tip.hidden=!guide}
+let origin,moved=false
+bubble.onpointerdown=e=>{origin=e.clientX;moved=false;bubble.setPointerCapture(e.pointerId)}
+bubble.onpointermove=e=>{if(origin==null||Math.abs(e.clientX-origin)<5&&!moved)return;moved=true;let z=$('#zone').getBoundingClientRect();bubble.style.left=Math.max(2,Math.min(z.width-56,e.clientX-z.left-27))+'px';tip.hidden=true}
+bubble.onpointerup=e=>{if(moved){let z=$('#zone').getBoundingClientRect();left=e.clientX<z.left+z.width/2;align()}origin=null}
+bubble.onpointercancel=()=>{origin=null;align()}
+bubble.onclick=e=>{if(!moved||!e.detail)start();moved=false}
+function size(){d.style.height='42px';d.style.height=Math.min(83,d.scrollHeight+1)+'px';$('#send').disabled=!d.value.trim()||live||pending}
+function idle(){
+ clearInterval(interval);clearTimeout(delay);clearTimeout(done);live=pending=false
+ d.readOnly=false;$('#rec').hidden=$('#result').hidden=true;bubble.hidden=false;align()
+ if(view==='demo'){primary.textContent='Try the mic';secondary.textContent='Reset demo';hero.src=mood('sleep');$('#lead').textContent=initialLead}
+ size()
+}
+function start(){
+ idle();live=true;d.readOnly=true;size();snapshot=[d.value,d.selectionStart,d.selectionEnd]
+ bubble.hidden=tip.hidden=true;$('#rec').hidden=false;$('#timer').textContent='0:00'
+ const t=Date.now();interval=setInterval(()=>{let s=Math.floor((Date.now()-t)/1000);$('#timer').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},250)
+ primary.textContent='Stop & insert';secondary.textContent='Cancel';hero.src=mood('listening');$('#lead').textContent='Listening to a sample. Tap the square to insert it, or × to discard it.'
+}
+function result(m,text){$('#result').hidden=false;$('#mood').src=hero.src=mood(m);$('#result span').textContent=text;$('#undo').hidden=m!=='happy'}
+function stop(){
+ if(!live)return
+ live=false;pending=true;clearInterval(interval);$('#rec').hidden=true;result('thinking','Finishing…');primary.textContent='Finishing…';secondary.textContent='Cancel'
+ delay=setTimeout(()=>{
+  if(view!=='demo'||d.value!==snapshot[0]||d.selectionStart!==snapshot[1]||d.selectionEnd!==snapshot[2])return idle()
+  const [v,a,b]=snapshot
+  const sample=(a&&!/\s/.test(v[a-1])?' ':'')+'Yes! I’ll be there in ten minutes.'+(b<v.length&&!/\s/.test(v[b])?' ':'')
+  d.setRangeText(sample,a,b,'end');pending=false;d.readOnly=false;size();d.scrollTop=d.scrollHeight
+  result('happy','Inserted');$('#lead').textContent='It’s in your draft. You can edit it, undo it, or try sending it in this demo.'
+  primary.textContent='Try again';secondary.textContent='Reset demo';done=setTimeout(idle,4500)
+ },520)
+}
+$('#stop').onclick=stop;$('#cancel').onclick=idle;$('#undo').onclick=()=>{d.value=snapshot[0];d.setSelectionRange(snapshot[1],snapshot[2]);idle()}
+d.oninput=idle;d.onpointerdown=()=>{if(live||pending)idle()}
+$('#send').onclick=()=>{if(!d.value.trim()||live||pending)return;let p=document.createElement('div');p.className='msg mine';p.textContent=d.value;$('.history').append(p);d.value='';idle();p.scrollIntoView({block:'nearest'})}
+function keys(){
+ let rows=(num?['1234567890','@#$%&-+()','!?/:;"’']:['qwertyuiop','asdfghjkl','zxcvbnm']).map(s=>[...(shift?s.toUpperCase():s)])
+ rows[2]=['⇧',...rows[2],'⌫'];rows.push([num?'ABC':'123',',','English','.','↵'])
+ let board=$('#board');board.innerHTML='<div class="tools"><span>I</span><span>Thanks</span><span>Yes</span></div>'
+ for(let r of rows){let row=document.createElement('div');row.className='keyrow';board.append(row)
+ for(let k of r){let b=document.createElement('button');b.textContent=k;b.className=k==='English'?'space':k.length>1||'⇧⌫↵'.includes(k)?'fn':'';row.append(b);b.onclick=()=>{
+ idle()
+ if(k==='⇧'){shift=!shift;return keys()}
+ if(k==='123'||k==='ABC'){num=!num;shift=false;return keys()}
+ if(k==='⌫'&&d.selectionStart===d.selectionEnd)d.selectionStart=Math.max(0,d.selectionStart-1)
+ d.setRangeText(({English:' ','↵':'\n','⌫':''})[k]??k,d.selectionStart,d.selectionEnd,'end');d.focus();size()
+ if(shift){shift=false;keys()}
+ }}}
+}
+keys()
+function reset(){d.value='';all('.mine').forEach(n=>n.remove());shift=num=false;keys();idle()}
+const steps=[
+ ['wave','Give your thumbs the day off.','Keep the keyboard you already use. Tap Kip to turn speech into a draft, even offline.','Get started'],
+ ['privacy','Your voice stays here.','Speech is processed on your phone. Thumbnapp won’t save your recordings. Once inserted, text is handled by the receiving app.','Continue'],
+ ['reading','English is ready.','The English speech pack comes with the app. No download or account needed.','Use English'],
+ ['ready','Allow the microphone','Kip needs microphone access to hear you. Recording starts only when you tap the floating button.','Simulate mic access'],
+ ['setup','Show Kip while typing','Accessibility access can expose screen content. Thumbnapp uses it to find supported text fields, position Kip and insert your words. It won’t send messages or keep a typing history.','Simulate enabling access'],
+ ['party','Kip is ready.','Tap the yellow thumb when a keyboard appears. Tap stop to insert text. Your keyboard stays right where it is.','Try a message']
+]
+function screen(i){
+ if(i===8)paused=true;if(i===5||i===0)paused=false;if(i===6&&paused)i=8;page=i;app.scrollTop=0
+ if(i<6){
+ const [pose,title,body,action]=steps[i];hero.src=mood(pose)
+ app.innerHTML='<div class="row"><button id="back">'+(i?'‹ Back':'Thumbnapp')+'</button><small>'+(i+1)+' / 6</small></div><img alt="" src="'+mood(pose)+'"><h2>'+title+'</h2><p>'+body+'</p>'+(i===4?'<label><input type="checkbox" id="consent">I agree to this use of accessibility access.</label>':'')+'<button class="cta" '+(i===4?'disabled':'')+'>'+action+'</button><button class="link">'+(i===3||i===4?'Not now':'Skip to preview home')+'</button>'
+ if(!i)$('#back').disabled=true
+ $('#back').onclick=()=>screen(i-1)
+ if(i===4)$('#consent').onchange=e=>$('.cta').disabled=!e.target.checked
+ $('.cta').onclick=()=>i===5?show('demo'):screen(i+1)
+ $('.link').onclick=()=>screen(i===3||i===4?8:6)
+ }else if(i===6||i===8){
+ hero.src=mood('sleep')
+ app.innerHTML='<div class="row">Thumbnapp <button id="prefs">Settings</button></div><img alt="" src="'+mood('sleep')+'"><h2>'+(i===8?'Setup paused.':'Thumbs off duty.')+'</h2><p>'+(i===8?'Kip needs both permissions to appear while you type. You can come back later.':'Kip appears above your keyboard in supported text fields.')+'</p><button class="setting" id="lang">Offline language<span>English ›</span></button><button class="setting" id="privacy">Privacy<span>›</span></button><button class="cta">'+(i===8?'Resume setup':'Practice dictation')+'</button>'
+ $('#prefs').onclick=()=>screen(7);$('#lang').onclick=()=>screen(9);$('#privacy').onclick=()=>screen(10);$('.cta').onclick=()=>i===8?screen(3):show('demo')
+ }else{
+ hero.src=mood(i===7?'setup':i===9?'reading':'privacy')
+ app.innerHTML='<div class="row"><button id="home">‹ Home</button></div>'+(i===7?'<h2>Settings</h2><label>Button side<select id="position"><option>Right</option><option>Left</option></select></label><label>Show tap hint<input type="checkbox" id="hint"></label><label>Still mascot<input type="checkbox" id="still"></label><small>These preview preferences last until you reload.</small><button class="cta">Try changes</button>':i===9?'<h2>Languages</h2><label>English<span>Included</span></label><p>English is the first planned language. We’ll test Hindi and mixed-language dictation separately.</p>':'<h2>Privacy</h2><p>Dictation runs on your phone. No account, audio archive or automatic sending.</p><p>Turn off the microphone or accessibility service in Android settings to stop access.</p><small>This preview doesn’t request permissions or record audio.</small>')
+ $('#home').onclick=()=>screen(6)
+ if(i===7){$('#position').selectedIndex=+left;$('#position').onchange=e=>left=!!e.target.selectedIndex;$('#hint').checked=guide;$('#hint').onchange=e=>guide=e.target.checked;$('#still').checked=quiet;$('#still').onchange=e=>{quiet=e.target.checked;gallery();hero.src=mood('setup')};$('.cta').onclick=()=>show('demo')}
+ }
+}
+function show(v){
+ view=v;idle();all('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v))
+ $('#stage').hidden=v==='brand';$('#brand').hidden=v!=='brand'
+ $('#chat').hidden=$('#chat+.gesture').hidden=v!=='demo';app.hidden=$('#app+.gesture').hidden=v!=='app'
+ $('.phone').style.background=v==='app'?'var(--paper)':'white'
+ $('#title').innerHTML=v==='app'?'Meet Kip.<br>Your sleepy<br>sidekick.':initialTitle
+ if(v==='app'){$('#lead').textContent='Walk through setup or jump to home to adjust Kip’s position and motion.';primary.textContent='Home';secondary.textContent='Restart setup';screen(0)}
+ if(v==='demo')size()
+}
+all('nav button').forEach(b=>b.onclick=()=>show(b.dataset.view))
+primary.onclick=()=>view==='app'?screen(6):live?stop():!pending&&start()
+secondary.onclick=()=>view==='app'?screen(0):live||pending?idle():reset()
+window.addEventListener('blur',()=>{if(live||pending)idle()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(live||pending))idle()})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&view==='demo')idle()})
+</script></html>
