@@ -49,17 +49,29 @@ internal class ConnectionEditor(
 ) : Editor {
     private var revision = 0L
     private var expected: DraftWindow? = null
+    private var unverified = false
+    private var unverifiedPos = 0
+    private var unverifiedBefore = ""
     private var firstChunk = true
     fun attach(): Boolean {
+        if (connection() == null) return false
         firstChunk = true
         expected = read()
-        return expected != null
+        unverified = expected == null
+        unverifiedPos = 0
+        unverifiedBefore = ""
+        return true
     }
-    fun unchanged() = expected != null && read() == expected
+    fun unchanged() = unverified || (expected != null && read() == expected)
     fun format(delta: String, final: Boolean): String = expected?.let {
         formatSpeech(it.before, it.after, delta, firstChunk, final)
-    }.orEmpty()
-    fun detach() { expected = null }
+    } ?: if (unverified) formatSpeech(unverifiedBefore, "", delta, firstChunk, final) else ""
+    fun detach() {
+        expected = null
+        unverified = false
+        unverifiedPos = 0
+        unverifiedBefore = ""
+    }
 
     private fun read(): DraftWindow? {
         val value = connection()?.getSurroundingText(DraftWindow.CONTEXT, DraftWindow.CONTEXT, 0)
@@ -68,14 +80,24 @@ internal class ConnectionEditor(
     }
 
     override fun snapshot(): Target? {
+        if (unverified) return Target(generation(), revision, unverifiedPos, unverifiedPos)
         val draft = expected ?: return null
         return Target(generation(), revision, draft.start, draft.end)
     }
 
     override fun replaceIfCurrent(expected: Target, text: String): Target? {
-        val before = this.expected ?: return null
-        if (snapshot() != expected || read() != before) return null
+        if (snapshot() != expected) return null
         val connection = connection() ?: return null
+        if (unverified) {
+            connection.commitText(text, 1, null)
+            unverifiedPos += text.length
+            unverifiedBefore = (unverifiedBefore + text).takeLast(DraftWindow.CONTEXT)
+            firstChunk = false
+            revision++
+            return snapshot()
+        }
+        val before = this.expected ?: return null
+        if (read() != before) return null
         val after = before.replacing(text) ?: return null
         connection.commitText(text, 1, null)
         // The call returns void. Only a matching readback permits another chunk.

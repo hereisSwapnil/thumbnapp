@@ -66,8 +66,8 @@ class KipService : AccessibilityService() {
         if (info.packageName == packageName && info.privateImeOptions == "thumbnapp.practice") return top
         val node = window.root?.findFocus(android.view.accessibility.AccessibilityNodeInfo.FOCUS_INPUT)
         if (node != null && (node.windowId != window.id || node.packageName != info.packageName ||
-            node.isPassword || !node.isEditable || !node.isEnabled || !node.isVisibleToUser ||
-            !node.isFocused || (android.os.Build.VERSION.SDK_INT >= 34 && node.isAccessibilityDataSensitive))) return null
+            node.isPassword || !node.isEnabled || !node.isVisibleToUser ||
+            (android.os.Build.VERSION.SDK_INT >= 34 && node.isAccessibilityDataSensitive))) return null
 
         // Floating dialogs can leave enough room outside the entire host.
         if (host.bottom + dp(50) <= top) {
@@ -79,16 +79,13 @@ class KipService : AccessibilityService() {
             return null
         }
         if (node == null) {
-            // Some editors expose only an input connection. Keep clear of the bottom
-            // composer, and require an actual cursor and full-screen host.
-            if (info.initialSelStart < 0 || info.initialSelEnd < 0 || host.top > dp(48) ||
-                host.bottom < top || inputMethod?.currentInputConnection == null) return null
-            return (top - dp(96)).takeIf { it > dp(155) }
+            if (host.bottom < top || inputMethod?.currentInputConnection == null) return null
+            return (top - dp(96)).takeIf { it > dp(155) } ?: top
         }
         val bounds = Rect().also(node::getBoundsInScreen)
-        if (bounds.isEmpty || bounds.top >= top) return null
+        if (bounds.isEmpty || bounds.top >= top) return top
         val anchor = if (bounds.bottom + dp(96) <= top) top else bounds.top - dp(16)
-        return anchor.takeIf { it >= dp(155) }
+        return if (anchor >= dp(155)) anchor else top
     }
 
     override fun onServiceConnected() {
