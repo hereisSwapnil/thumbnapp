@@ -54,6 +54,27 @@ class LanguageGateTest {
         gate.finish()
         assertEquals(Language.ENGLISH, gate.language)
     }
+
+    @Test fun hindiSessionCanSwitchBackToEnglishBeforeFirstWrite() {
+        val gate = LanguageGate(Language.HINDI)
+        repeat(50) { gate.offer(ShortArray(320) { 1 }) }
+        assertTrue(gate.shouldCheckLanguage)
+        gate.acceptDetection("en", .95f)
+        assertEquals(Language.ENGLISH, gate.language)
+        assertEquals(16000, gate.finish().sumOf { it.size })
+        gate.acceptDetection("hi", .99f)
+        assertEquals(Language.ENGLISH, gate.language)
+        assertTrue(gate.finish().isEmpty())
+    }
+
+    @Test fun shortUtteranceRetainsHindiWhenDetectionIsUnavailable() {
+        val gate = LanguageGate(Language.HINDI)
+        gate.offer(shortArrayOf(7, 8, 9))
+        gate.acceptDetection("", 0f)
+        assertArrayEquals(shortArrayOf(7, 8, 9), gate.finish().single())
+        assertEquals(Language.HINDI, gate.language)
+    }
+
     @Test fun ongoingPartialBoundsWaitEvenWithoutDetectorResult() {
         val gate = LanguageGate()
         repeat(101) {
