@@ -99,6 +99,15 @@ class RecognitionCheck : Instrumentation() {
         check(render(listOf(""), "one", "two") == "onetwo")
     }
 
+    private fun checkSentenceBuffer(results: Bundle) {
+        val buffer = SentenceBuffer()
+        check(buffer.append("Hello").isEmpty())
+        check(buffer.append(". Next") == listOf("Hello."))
+        check(buffer.append(" question?") == listOf("Next question?"))
+        check(buffer.append("unfinished thought", final = true) == listOf("unfinished thought"))
+        results.putBoolean("sentenceBuffer", true)
+    }
+
     private var wide = false
     private var challenging = false
     private var endurance = false
@@ -164,6 +173,7 @@ class RecognitionCheck : Instrumentation() {
             results.putBoolean("revisions", true)
             checkFormatting()
             results.putBoolean("formatting", true)
+            checkSentenceBuffer(results)
             val buffer = ByteBuffer.wrap(context.assets.open("phrase.pcm").use { it.readBytes() })
                 .order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
             val speech = List(buffer.remaining() / 320) { ShortArray(320).also { buffer.get(it) } }

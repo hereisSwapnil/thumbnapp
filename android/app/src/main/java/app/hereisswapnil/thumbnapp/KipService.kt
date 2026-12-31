@@ -31,6 +31,8 @@ class KipService : AccessibilityService() {
     private var token = 0L
     private var sequence = 0L
     private var written = false
+    private var sentenceMode = true
+    private val sentenceBuffer = SentenceBuffer()
     private var probe: MicProbe? = null
     private var eligible = false
     private var composing = false
@@ -160,6 +162,7 @@ class KipService : AccessibilityService() {
     private fun cancel() {
         stream?.cancel()
         stream = null
+        sentenceBuffer.clear()
         session.cancel()
         editor.detach()
         probe?.stop()
@@ -249,6 +252,8 @@ class KipService : AccessibilityService() {
         token = session.start() ?: return cancel()
         sequence = 0
         written = false
+        sentenceMode = apps.getBoolean("sentences", true)
+        sentenceBuffer.clear()
         val input = engine.Input(::accept, apps.getString("vocabulary", "").orEmpty()) {
             cancel()
             Toast.makeText(this, "Recognition interrupted", Toast.LENGTH_SHORT).show()
@@ -266,6 +271,23 @@ class KipService : AccessibilityService() {
     }
 
     private fun accept(delta: String, final: Boolean) {
+        if (!session.active || keyboardTop() == null) return cancel()
+        if (sentenceMode) {
+            val sentences = sentenceBuffer.append(delta, final)
+            if (sentences.isEmpty() && !final) return
+            if (sentences.isEmpty()) {
+                acceptText("", true)
+            } else {
+                sentences.forEachIndexed { index, sentence ->
+                    acceptText(sentence, final && index == sentences.lastIndex)
+                }
+            }
+            return
+        }
+        acceptText(delta, final)
+    }
+
+    private fun acceptText(delta: String, final: Boolean) {
         if (!session.active || keyboardTop() == null) return cancel()
         val text = editor.format(delta, final)
         val before = editor.snapshot()

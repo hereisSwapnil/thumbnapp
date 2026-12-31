@@ -537,6 +537,7 @@ class MainActivity : Activity() {
         toggle("Place Kip on the left", "left")
         toggle("Show practice hint", "hint", true)
         toggle("Reduce motion", "still")
+        toggle("Insert complete sentences", "sentences", true)
         row("Personal vocabulary") { vocabularyDialog() }
         row("Offline language", "English") { go(Page.ENGLISH) }
         row("Privacy & licenses") { go(Page.DATA) }

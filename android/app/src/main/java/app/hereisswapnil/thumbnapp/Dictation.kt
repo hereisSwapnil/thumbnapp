@@ -100,3 +100,43 @@ internal fun formatSpeech(before: String, after: String, delta: String, first: B
         if (final && rightWord) append(' ')
     }
 }
+
+/** Holds TinyASR output until a complete sentence or the final flush. */
+internal class SentenceBuffer {
+    private val pending = StringBuilder()
+
+    fun append(delta: String, final: Boolean = false): List<String> {
+        if (delta.isNotEmpty()) pending.append(delta)
+        val complete = mutableListOf<String>()
+        while (true) {
+            val end = boundary(pending)
+            if (end < 0) break
+            complete += pending.substring(0, end)
+            pending.delete(0, end)
+            while (pending.firstOrNull()?.isWhitespace() == true) pending.deleteCharAt(0)
+        }
+        if (final && pending.isNotBlank()) {
+            complete += pending.toString()
+            pending.setLength(0)
+        } else if (final) {
+            pending.setLength(0)
+        }
+        return complete
+    }
+
+    fun clear() = pending.setLength(0)
+
+    private fun boundary(text: CharSequence): Int {
+        for (i in text.indices) {
+            val mark = text[i]
+            if (mark !in ".!?" || i > 0 && text[i - 1] == '.') continue
+            var next = i + 1
+            while (next < text.length && text[next] in "\"”’)]}") next++
+            if (next == text.length) return i + 1
+            if (!text[next].isWhitespace()) continue
+            while (next < text.length && text[next].isWhitespace()) next++
+            if (next == text.length || text[next].isUpperCase() || text[next].isDigit()) return i + 1
+        }
+        return -1
+    }
+}

@@ -44,6 +44,8 @@ The debug app is labeled **Thumbnapp Test** and uses separate permissions and pr
 
 TinyASR runs with beam width two. During dictation the app compares full-context updates and uses the end-of-turn signal to hold uncertain words during a thinking pause. Stop flushes the remaining speech. Words already inserted are never rewritten. No additional weights, network access or automatic vocabulary collection are required.
 
+Settings includes **Insert complete sentences**. When enabled, TinyASR continues decoding live while Thumbnapp holds the current sentence and inserts it after punctuation is stable. Stop flushes the unfinished sentence once. Disable the setting to restore immediate stable-chunk insertion.
+
 ### Phone-only recognition check
 
 The optional instrumentation APK uses digital silence and a generated spoken fixture. Build the fixture with macOS say and FFmpeg. No audio is committed to Git. Set ANDROID_SERIAL to the physical phone before installing. Instrumentation restarts the app process, so end any dictation first.

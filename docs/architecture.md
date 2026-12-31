@@ -16,6 +16,8 @@ The current adapter supersedes the one-word hold described above. It distinguish
 
 The service takes a snapshot of the manually entered vocabulary when a session starts. The worker supplies up to 1,024 UTF-16 units as standard UTF-8 to TinyASR's context API with score 3.0. Empty vocabulary skips biasing. The context never includes editor contents. Native decoding already adapts the refresh gap under load.
 
+The default editor policy holds TinyASR text in a sentence buffer. A period, question mark or exclamation mark followed by whitespace and a new sentence releases the completed sentence. An unfinished tail is released on Stop. Ellipses remain pending. The setting `sentences` disables this buffer for immediate stable-chunk insertion. This policy affects editor writes only. It does not stop streaming recognition or change the native model.
+
 ## Technology choices
 
 | Boundary | Proposed implementation | Reason |

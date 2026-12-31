@@ -12,6 +12,8 @@ Landscape passed after unlocking the phone. The 7,295-unit editor fixture, simul
 
 Final comparison at beam 2 matched 4/6 exact references in both streaming policies and 3/6 with commits alone. Beam 1 matched 3/6 adaptive, and 4 and 6 matched 4/6 with more processing time than 2. The score 3.0 test with explicit Swapnil and Thumbnapp hints matched both names. One synthetic name test does not establish general vocabulary accuracy. The 30 ten-second runs passed with p95 decoder flush 199 ms. Paced first output was 740 ms on the reference clip. Continuous replay returned 84 updates and all eight expected occurrences over 73.28 seconds.
 
+The sentence-final insertion build passed on the Samsung instrumentation run. The new sentence buffer check passed alongside formatting, interruptions, revisions and the 7,295-unit draft check. The reference replay produced first decoder output at 750 ms and p95 final flush at 178 ms. This verifies the buffer logic and native worker on the phone. A live microphone session into a third-party app remains a separate manual acceptance check.
+
 ## Release criteria
 
 The criteria below are proposed release gates. The browser checks and Android debug harness with JVM tests are runnable today. Android results must be collected against an identified build. Missing evidence is unverified.
