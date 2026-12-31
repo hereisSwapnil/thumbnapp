@@ -34,8 +34,6 @@ The release APK is the signed install file for a 64-bit ARM phone. An Android Ap
 3. Open Thumbnapp and finish setup, including **Thumbnapp · Kip**.
 4. Open a text field and tap Kip above the keyboard.
 
-Thumbnapp needs a 64-bit ARM Android phone. Use the same signing key for later updates so Android can install them over this build.
-
 <div align="center">
   Made by <a href="https://github.com/hereisSwapnil">hereisSwapnil</a>
 </div>
