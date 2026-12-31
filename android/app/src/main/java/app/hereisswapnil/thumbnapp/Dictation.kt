@@ -104,6 +104,7 @@ internal fun formatSpeech(before: String, after: String, delta: String, first: B
 /** Holds TinyASR output until a complete sentence or the final flush. */
 internal class SentenceBuffer {
     private val pending = StringBuilder()
+    private val abbreviations = setOf("Mr", "Mrs", "Ms", "Dr", "Prof", "Sr", "Jr", "St", "vs", "etc", "e.g", "i.e")
 
     fun append(delta: String, final: Boolean = false): List<String> {
         if (delta.isNotEmpty()) pending.append(delta)
@@ -130,6 +131,9 @@ internal class SentenceBuffer {
         for (i in text.indices) {
             val mark = text[i]
             if (mark !in ".!?" || i > 0 && text[i - 1] == '.') continue
+            if (mark == '.' && i > 0 && i + 1 < text.length &&
+                text[i - 1].isDigit() && text[i + 1].isDigit()) continue
+            if (mark == '.' && precedingWord(text, i) in abbreviations) continue
             var next = i + 1
             while (next < text.length && text[next] in "\"”’)]}") next++
             if (next == text.length) return i + 1
@@ -138,5 +142,11 @@ internal class SentenceBuffer {
             if (next == text.length || text[next].isUpperCase() || text[next].isDigit()) return i + 1
         }
         return -1
+    }
+
+    private fun precedingWord(text: CharSequence, end: Int): String {
+        var start = end
+        while (start > 0 && !text[start - 1].isWhitespace()) start--
+        return text.substring(start, end)
     }
 }

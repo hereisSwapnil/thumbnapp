@@ -105,6 +105,8 @@ class RecognitionCheck : Instrumentation() {
         check(buffer.append(". Next") == listOf("Hello."))
         check(buffer.append(" question?") == listOf("Next question?"))
         check(buffer.append("unfinished thought", final = true) == listOf("unfinished thought"))
+        val guarded = SentenceBuffer()
+        check(guarded.append("Dr. Rao has 3.14 points. Next.") == listOf("Dr. Rao has 3.14 points.", "Next."))
         results.putBoolean("sentenceBuffer", true)
     }
 

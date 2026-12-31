@@ -131,4 +131,9 @@ class DictationTest {
         assertEquals(emptyList<String>(), buffer.append("I was thinking..."))
         assertEquals(listOf("I was thinking... Maybe tomorrow."), buffer.append(" Maybe tomorrow."))
     }
+
+    @Test fun sentenceBufferDoesNotSplitAbbreviationsOrDecimals() {
+        val buffer = SentenceBuffer()
+        assertEquals(listOf("Dr. Rao has 3.14 points.", "Next."), buffer.append("Dr. Rao has 3.14 points. Next."))
+    }
 }
