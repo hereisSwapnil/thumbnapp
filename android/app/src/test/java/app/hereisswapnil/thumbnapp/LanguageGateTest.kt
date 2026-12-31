@@ -4,55 +4,54 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LanguageGateTest {
-    private fun frame(value: Short, size: Int = 320) = ShortArray(size) { value }
-
-    @Test fun buffersAudioUntilLanguageIsSelected() {
+    @Test fun uncertainSpeechStreamsBeforeStop() {
         val gate = LanguageGate()
-
-        assertNull(gate.offer(frame(1)))
-        assertNull(gate.offer(frame(2)))
-        assertTrue(gate.hasBufferedAudio)
-
-        val replay = gate.select(Language.HINDI)
+        repeat(100) { gate.offer(ShortArray(320)) }
+        gate.acceptDetection("hi", .51f)
+        repeat(50) { gate.offer(ShortArray(320)) }
+        gate.acceptDetection("hi", .52f)
         assertEquals(Language.HINDI, gate.language)
-        assertEquals(listOf<Short>(1, 2), replay.flatMap { it.take(1) })
-        assertEquals(listOf<Short>(3), gate.offer(frame(3))!!.map { it[0] })
     }
 
-    @Test fun lowConfidenceKeepsWaitingAndHighConfidenceSelects() {
+    @Test fun silenceDoesNotExhaustDetectionOrGrowBuffer() {
         val gate = LanguageGate()
-        repeat(50) { gate.offer(frame(1)) }
-
-        assertTrue(gate.shouldCheckLanguage)
-        assertNull(gate.acceptDetection("hi", 0.55f))
+        repeat(600) {
+            gate.offer(ShortArray(320))
+            if (gate.shouldCheckLanguage) gate.acceptDetection("", 0f)
+        }
         assertNull(gate.language)
-
-        repeat(50) { gate.offer(frame(2)) }
+        assertTrue(gate.snapshot().size <= 48000)
+        repeat(50) { gate.offer(ShortArray(320)) }
         assertTrue(gate.shouldCheckLanguage)
-        val replay = gate.acceptDetection("hi", 0.80f)
+        gate.acceptDetection("hi", .95f)
         assertEquals(Language.HINDI, gate.language)
-        assertEquals(100, replay!!.size)
     }
 
-    @Test fun unknownLanguageFallsBackToEnglishOnlyAtFinish() {
+    @Test fun firstCommitLocksLanguageAndReplayIsExact() {
         val gate = LanguageGate()
-        gate.offer(frame(1))
-
-        assertNull(gate.acceptDetection("fr", 0.99f))
+        val source = shortArrayOf(12, 13)
+        gate.offer(source)
+        source.fill(0)
+        gate.acceptDetection("hi", .55f)
         assertNull(gate.language)
-
-        val replay = gate.finish()
-        assertEquals(Language.ENGLISH, gate.language)
-        assertEquals(1, replay.size)
+        assertArrayEquals(shortArrayOf(12, 13), gate.finish().single())
+        assertEquals(Language.HINDI, gate.language)
+        gate.acceptDetection("en", .99f)
+        assertTrue(gate.finish().isEmpty())
+        assertEquals(Language.HINDI, gate.language)
     }
 
-    @Test fun cancelDiscardsBufferedAudio() {
+    @Test fun cancelWipesPendingAudio() {
         val gate = LanguageGate()
-        gate.offer(frame(1))
+        gate.offer(shortArrayOf(22))
         gate.cancel()
+        assertTrue(gate.snapshot().isEmpty())
+    }
 
-        assertFalse(gate.hasBufferedAudio)
-        assertNull(gate.language)
-        assertNull(gate.offer(frame(2)))
+    @Test fun unsupportedFallsBackToEnglish() {
+        val gate = LanguageGate()
+        gate.acceptDetection("fr", .99f)
+        gate.finish()
+        assertEquals(Language.ENGLISH, gate.language)
     }
 }
