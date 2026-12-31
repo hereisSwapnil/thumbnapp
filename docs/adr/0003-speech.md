@@ -1,4 +1,4 @@
-# 0003 · Bundle English recognition locally
+# 0003 · Bundle English and Hindi recognition locally
 
 2026-12-31 · Accepted for V1 · Product owner
 
@@ -8,7 +8,7 @@ First launch must support offline speech. Users should not have to sign in, gran
 
 ## Decision
 
-Use only a pinned TinyASR English pack with an isolated Rust/C runtime behind JNI. Treat capture and inference as separate replaceable ports.
+Use pinned TinyASR English and Hindi packs plus the bundled tinylid language detector with an isolated Rust/C runtime behind JNI. Automatic mode chooses one language per utterance before confirmed insertion. Treat capture and inference as separate replaceable ports.
 
 ## Alternatives and consequences
 

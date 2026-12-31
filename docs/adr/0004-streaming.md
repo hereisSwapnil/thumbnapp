@@ -4,7 +4,7 @@
 
 ## User experience
 
-With every required permission granted, tap Kip in an eligible editor. Keep the current keyboard and app visible. Append stable English chunks while the user speaks. There is no fixed session duration. Tap the same button again to release the mic and flush remaining speech once. The system notification also offers Stop. Internal cancellation immediately drops unfinished speech and keeps inserted text. Never send. Focus loss, external edits and interruption behave like Cancel.
+With every required permission granted, tap Kip in an eligible editor. Keep the current keyboard and app visible. Buffer the first speech briefly for automatic English/Hindi detection, then append stable chunks from the selected recognizer while the user speaks. There is no fixed session duration. Tap the same button again to release the mic and flush remaining speech once. The system notification also offers Stop. Internal cancellation immediately drops unfinished speech and keeps inserted text. Never send. Focus loss, external edits and interruption behave like Cancel.
 
 ## Engineering consequences
 

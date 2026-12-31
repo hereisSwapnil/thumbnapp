@@ -13,7 +13,7 @@ import kotlin.math.sin
 /** One stationary hit target. Only the artwork moves as capture changes state. */
 internal open class KipButton(context: Context, private val level: () -> Int) : ImageButton(context) {
     enum class State(val label: String) {
-        IDLE("Start offline English dictation"),
+        IDLE("Start offline English or Hindi dictation"),
         STARTING("Starting microphone. Tap to finish"),
         LIVE("Listening. Tap to finish dictation"),
         FINISHING("Finishing dictation")

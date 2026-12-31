@@ -112,7 +112,7 @@ class KipService : AccessibilityService() {
             eligible = supported(attribute)
             if (eligible) targetField = attribute
             if (eligible) {
-                if (decoder == null) decoder = AppState.english(this@KipService)
+                if (decoder == null) decoder = AppState.speech(this@KipService)
                 handler.post(refresh)
             }
         }
@@ -246,7 +246,7 @@ class KipService : AccessibilityService() {
         if (mic.active || stream != null || keyboardTop() == null) return
         val engine = decoder ?: return
         if (!engine.ready) {
-            val message = if (engine.failed) "English model unavailable" else "Loading English. Tap again shortly."
+            val message = if (engine.failed) "Offline speech packs unavailable" else "Loading offline speech. Tap again shortly."
             Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
             return
         }

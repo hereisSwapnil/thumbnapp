@@ -132,7 +132,7 @@ internal class MicProbe(private val context: Context, private val interrupted: (
         val stop = PendingIntent.getBroadcast(context, current.id.toInt(), intent, PendingIntent.FLAG_IMMUTABLE)
         val notification = Notification.Builder(context, channel)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle(message).setContentText("Offline English · No audio saved")
+            .setContentTitle(message).setContentText("Offline English + Hindi · No audio saved")
             .setOngoing(true).setOnlyAlertOnce(true).setDeleteIntent(stop)
             .addAction(Notification.Action.Builder(null, "Stop", stop).build()).build()
         notifications.notify(notificationId, notification)

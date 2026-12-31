@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
 class MainActivity : Activity() {
     private enum class Page { WELCOME, PRIVACY, LANGUAGE, MIC, ACCESS, READY, HOME, SETTINGS, PRACTICE, DATA, ENGLISH, LICENSES }
     private val prefs by lazy { getSharedPreferences("apps", MODE_PRIVATE) }
-    private val model by lazy { AppState.english(this) }
+    private val model by lazy { AppState.speech(this) }
     private val plum = Color.parseColor("#41192F")
     private val butter = Color.parseColor("#FFCE70")
     private val milk = Color.parseColor("#FFFCF5")
@@ -380,11 +380,11 @@ class MainActivity : Activity() {
             }
             Page.PRIVACY -> {
                 title("Your voice stays here.")
-                copy("English speech is processed on your phone. Thumbnapp doesn’t save recordings or keep a typing history. Once inserted, text is handled by the receiving app.")
+                copy("English and Hindi speech are processed on your phone. Thumbnapp doesn’t save recordings or keep a typing history. Once inserted, text is handled by the receiving app.")
             }
             Page.LANGUAGE -> {
-                title(if (model.ready) "English is ready." else if (model.failed) "English couldn’t load." else "Checking English…")
-                copy(if (model.failed) "Reinstall the app to restore the offline speech pack." else "The English speech pack comes with the app. No download, account or internet connection needed.")
+                title(if (model.ready) "English and Hindi are ready." else if (model.failed) "Speech packs couldn’t load." else "Checking speech packs…")
+                copy(if (model.failed) "Reinstall the app to restore the offline speech packs." else "English and Hindi speech packs come with the app. Language is detected automatically. No download, account or internet connection needed.")
             }
             Page.MIC -> {
                 title(if (!granted(mic)) "Allow the microphone" else "Show when Kip is listening", 32)
@@ -407,7 +407,7 @@ class MainActivity : Activity() {
         when (page) {
             Page.WELCOME -> action("Get started") { go(Page.PRIVACY) }
             Page.PRIVACY -> action("Continue") { go(Page.LANGUAGE) }
-            Page.LANGUAGE -> action(if (model.ready) "Use English" else if (model.failed) "Pack unavailable" else "Checking pack…") { advance() }.apply {
+            Page.LANGUAGE -> action(if (model.ready) "Use English + Hindi" else if (model.failed) "Packs unavailable" else "Checking packs…") { advance() }.apply {
                 isEnabled = model.ready
                 alpha = if (isEnabled) 1f else .45f
             }
@@ -511,7 +511,7 @@ class MainActivity : Activity() {
         }, 174)
         gap(14, .5f)
         title(when {
-            step == Page.LANGUAGE && !model.failed -> "Checking English…"
+            step == Page.LANGUAGE && !model.failed -> "Checking speech packs…"
             step != null -> "Finish setup"
             mutedMic -> "Microphone muted"
             else -> "Thumbs off duty."
@@ -519,16 +519,16 @@ class MainActivity : Activity() {
         copy(when (step) {
             Page.MIC -> if (!granted(mic)) "Allow microphone access to dictate with Kip." else "Allow notifications so Kip can show when the microphone is active."
             Page.ACCESS -> "Connect Kip in Accessibility to show the floating button."
-            Page.LANGUAGE -> if (model.failed) "The English pack needs repair." else "Preparing speech recognition on this device."
+            Page.LANGUAGE -> if (model.failed) "The offline speech packs need repair." else "Preparing English and Hindi recognition on this device."
             else -> if (mutedMic) "Turn on microphone access in Quick Settings." else "In any app, tap Kip above your keyboard to speak. Tap again to finish. Kip stays hidden in password and private fields."
         })
         gap(24)
-        row("Offline language", "English") { go(Page.ENGLISH) }
+        row("Offline language", "English + Hindi · Auto") { go(Page.ENGLISH) }
         row("Privacy") { go(Page.DATA) }
         gap(20, 1f)
         val preparing = step == Page.LANGUAGE && !model.failed
         action(when {
-            preparing -> "Preparing English…"
+            preparing -> "Preparing English + Hindi…"
             step == null && mutedMic -> "Open privacy settings"
             step == null -> "Practice dictation"
             else -> "Continue setup"
@@ -560,7 +560,7 @@ class MainActivity : Activity() {
             gap(12)
         }
         row("Personal vocabulary") { vocabularyDialog() }
-        row("Offline language", "English") { go(Page.ENGLISH) }
+        row("Offline language", "English + Hindi · Auto") { go(Page.ENGLISH) }
         row("Privacy & licenses") { go(Page.DATA) }
         row("Review setup") { fromSettings = false; go(Page.WELCOME) }
         gap(22, 1f)
@@ -613,11 +613,11 @@ class MainActivity : Activity() {
                 pose(if (model.ready) R.drawable.pose_happy else R.drawable.pose_reading)
                 gap(24)
                 title("Offline language")
-                copy("English is included with Thumbnapp. Speech recognition runs entirely on this device.")
+                copy("English and Hindi are included with Thumbnapp. Speech recognition runs entirely on this device, with automatic language detection.")
                 gap(22)
                 divider()
                 gap(20)
-                copy(if (model.ready) "English  ·  Ready offline" else if (model.failed) "English  ·  Couldn’t load" else "English  ·  Checking…")
+                copy(if (model.ready) "English + Hindi  ·  Ready offline" else if (model.failed) "Speech packs  ·  Couldn’t load" else "Speech packs  ·  Checking…")
                 gap(20, 1f)
                 action("Done", click = ::back)
             }

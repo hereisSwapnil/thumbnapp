@@ -8,7 +8,7 @@ With the Thumbnapp · Kip accessibility service enabled, Android allows Thumbnap
 
 ## When you dictate
 
-Tap Kip to start recording. Thumbnapp processes speech on your device using its bundled English recognizer. The app has no internet permission. Audio and recognition results are held in memory for processing. Thumbnapp does not save audio files, maintain a transcript history, send recordings to a server or include third-party analytics.
+Tap Kip to start recording. Thumbnapp processes speech on your device using its bundled English and Hindi recognizers. In automatic mode, the first spoken audio is held briefly in memory while the bundled language detector chooses English or Hindi; no text is inserted during that decision. The app has no internet permission. Audio and recognition results are held in memory for processing. Thumbnapp does not save audio files, maintain a transcript history, send recordings to a server or include third-party analytics.
 
 Kip reads the selection and nearby text to check where it can safely insert words. It may replace selected text. Its verification window covers up to 1,024 UTF-16 code units on either side of the selection. Confirmed insertion checks edits as it writes. Early insertion may proceed without readback in editors that do not expose surrounding text. A change outside that window may go undetected.
 
