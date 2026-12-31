@@ -8,7 +8,7 @@ People want a one-tap dictation control while keeping their keyboard, languages 
 
 ## Decision
 
-Place a draggable Kip next to supported inputs. Only explicit user action initiates speech. Stop inserts into a draft. Never send.
+Place a draggable Kip next to supported inputs. Only explicit user action initiates speech. Stable chunks enter the draft live. Stop flushes the tail. Cancel keeps committed text. See [0004](0004-streaming.md). Never send.
 
 ## Alternatives and consequences
 

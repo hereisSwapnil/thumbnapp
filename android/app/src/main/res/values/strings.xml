@@ -1,0 +1,3 @@
+<resources>
+    <string name="service_description">Kip verifies and edits eligible text fields across apps. Tap Kip to start offline English dictation. No audio files or uploads. Disable this service after testing.</string>
+</resources>

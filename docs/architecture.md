@@ -1,6 +1,14 @@
 # Android architecture proposal
 
-**Stage** — planning only. The repository contains a browser prototype. Package names below describe future code. The first technical deliverable is a disposable Android feasibility build.
+**Stage** — Phase 5 interface work alongside Phase 4 compatibility probes. The [debug app](../android) uses Android Views and a process-scoped TinyASR worker. Practice uses the same offline capture and editor path as external dictation. A private IME marker identifies the practice layout for placement. The disposable field disables saved state and autofill. Setup progress and display preferences use SharedPreferences. The current build checks OS grants, live service binding and model readiness. The second APK hosts a synthetic editor. KipService checks the focused editor and keyboard, then presents a non-focusable accessibility window. The accessibility input connection verifies each committed phrase by readback. The service has no package filter. It listens for focus and window events without subscribing to text change events. EditorInfo, input generation, focused window, selection, composing state and readback guard writes. When the focused node is available, check its identity, sensitivity and bounds. Otherwise a floating dialog needs a clear gap, or a full-width host needs an input connection and initial selection. Estimated placement above a bottom composer can overlap custom layouts. These checks do not establish safe placement in arbitrary apps. Editor readback verifies absolute cursor offsets, the selected range and up to 1,024 UTF-16 units on either side. There is no total draft limit. Selections above 2,048 units and individual chunks above 1,024 units are rejected. Changes outside the verified area that preserve cursor position may go undetected. The rest of this document describes the planned production architecture. [Streaming decisions](adr/0004-streaming.md) govern V1.
+
+## Current recording and decoding path
+
+KipService owns a single MicProbe while the accessibility service is bound. The direct tap path checks the focused editor, keyboard geometry, interactive and unlocked state, microphone permission, notification availability and audio mode. It creates no secondary activity or independent background service. The notification has a session-specific Stop action. A stopped session cannot be restarted by a notification or a late callback.
+
+A dedicated worker opens AudioRecord at 16 kHz mono PCM16. It reads at most 320 samples per iteration, updates the peak indicator, passes a bounded copy to the decoder and clears the buffer. The timer requires actual frames and an active recording configuration with an unsilenced client. A missing or silenced configuration, route change or read failure ends the session. The single decoder worker owns the TinyASR model and stream. A bounded queue holds at most 150 frames plus a dedicated finish slot. The worker reuses up to 16 cleared buffers for full frames. Short reads are packed into 320-sample blocks. A normal finish submits any remaining samples at their exact length before sending the finish marker. Cancellation clears the unfinished block and queued audio. Overflow interrupts the session. Cancel drops queued frames and ignores late results. Stop releases capture before flushing the stream. TinyASR uses a beam width of two and one additional native helper for matrix operations on devices with four or more online cores. The build stages a separate copy of the verified TinyASR source and shortens the normal full-context refresh interval from 320 to 160 ms during the first 1.6 seconds of each session. Existing load and speech onset guards remain in effect. The adapter releases the common word prefix of two consecutive partial results, reserving the newest word. A commit releases the remaining words. Earlier writes are never revised, so later recognition corrections can be lost. A confirmed punctuation suffix may attach to the last issued word. The editor uses nearby text to determine separators and sentence casing. The single Kip button reads microphone level directly. A second tap or the notification action finishes the phrase.
+
+The arm64 build compiles the pinned Rust runtime with its C interface and a small JNI adapter. Only English is selected from the en-ru-uk pack. Silero VAD detects speech. The app verifies both unpacked asset digests before opening the native model. The runtime and model notices ship in assets. This is an Android feasibility experiment, with no assumption of cross-device compatibility or Play approval.
 
 ## Technology choices
 
@@ -26,18 +34,18 @@ flowchart TD
   Window[Floating controls] --> Core
   Editor[Accessibility editor adapter] -->|focus and selection events| Core
   Core -->|safe UI state| Window
-  Core -->|one authorized write| Editor
+  Core -->|one verified write per chunk| Editor
   Core --> Audio[Capture controller]
   Audio -->|bounded PCM queue| Decoder[Recognition worker]
   Decoder -->|JNI| Local[TinyASR and English model]
-  Decoder -->|result with session ID| Core
+  Decoder -->|stable delta with session ID and sequence| Core
   Prefs --> UI
 ```
 
 | Future package | Owns | Must never own |
 |---|---|---|
 | app, ui | Setup, practice, settings, permission explanations | Live editor handles or background recording |
-| session | Single serialized event loop, session generation, deadlines, cancellation | Android widgets or disk access |
+| session | Single serialized event loop, session generation, chunk ordering, operation deadlines, cancellation | Android widgets or disk access |
 | editor | Eligibility, editor token, immediate preflight, commit and invalidation | Audio or arbitrary screen scraping |
 | overlay | Safe location, gestures, accessibility actions, rendering | Permission grants or text submission |
 | capture | Recorder, audio route changes, indicators, notification stop and cleanup | Transcripts or files |
@@ -49,33 +57,33 @@ Define small interfaces at the session boundary. EditorPort exposes eligibility 
 ## A single utterance
 
 1. Read current permission and service state from Android. Use editor metadata and keyboard bounds to decide eligibility. Default to hidden for passwords, excluded screens, ambiguous targets and missing connections. Never infer that all sensitive fields identify themselves correctly.
-2. A deliberate tap creates a fresh session ID and opaque editor token with target generation, selection and connection identity. Dragging consumes the tap. Arm only when the model is ready. Opening the keyboard alone cannot start audio.
+2. A deliberate tap creates a fresh session ID and opaque editor token with target generation, selection and connection identity. Dragging consumes the tap. Arm only with every required grant, a verified English TinyASR model and no unresolved composition. Opening the keyboard alone cannot start audio.
 3. Begin capture through the path validated in phase 2. Show listening only on positive recorder startup. A denied or blocked start returns a recoverable error without retrying in the background.
 4. Feed a bounded queue on a dedicated audio dispatcher. Confirm PCM format, chunk size and finalization behavior against the pinned runtime. Run one native decode job at a time on a worker. Reject overflow explicitly. Only amplitude and elapsed time arrive at the overlay.
-5. Stop releases the mic immediately. Finalize queued frames once. Cancel, timeout, interruption or a target change invalidates the generation first, drains the queue and releases resources. Ignore stale native callbacks even if cancellation was delayed.
-6. On a non-empty final result, recheck the active connection, target, cursor and selection immediately on the editor thread. Consume the single write allowance before calling commitText. Any mismatch discards the result. A matching selection is replaced. No Enter event, automatic send, accessibility click or clipboard fallback.
-7. The accessibility commit API returns void. A call alone cannot prove insertion. Never retry an uncertain write. Confirm success only with reliable editor feedback. Hide Undo unless the exact unchanged range can be verified safely. A failed check leaves editing to the user.
-8. Drop references and clear owned sample buffers on every exit. Never store text in saved state, notifications, crash reports or logs. Terminate native handles safely after outstanding work has stopped. Do not promise zeroization of managed strings.
+5. The adapter turns evolving hypotheses into non-overlapping stable deltas. Keep partial words out of the editor. Serialize callbacks by session and sequence. Ignore duplicates, abort on gaps and never rewrite earlier chunks. Bound the queue and discard processed audio. No fixed recording duration.
+6. Before each write verify the original editor generation, connection, expected revision, caret, selection and composition on the editor thread. Spend that sequence number before calling commitText. Only the first nonempty chunk can replace the initial selection. No Enter event, send, accessibility click or clipboard fallback.
+7. The accessibility commit API returns void. Wait for reliable feedback confirming the exact edit and updated caret before allowing another chunk. Distinguish our own changes from external edits. On ambiguous feedback, concurrent edits or lost focus, halt without retry. Never undo earlier words on Cancel.
+8. Stop closes capture immediately, drains ordered stable chunks and flushes any pending tail once. Cancel, lock, service loss and interruption invalidate pending work first and discard tentative speech. Never claim an in-flight write was rolled back. Clear owned audio and release handles on every exit. No audio or text in logs, saved state, notifications or crash reports.
 
 ## State transitions
 
 | From | Event | Next state and effect |
 |---|---|---|
-| Hidden | Eligible field and safe bounds | Ready, attach bubble |
+| Hidden | Eligible field, prerequisites and safe bounds | Ready, attach bubble |
 | Ready | Tap | Arming, reserve one session |
 | Arming | Recorder confirmed | Listening, show timer and stop |
-| Arming | Denial or error | Blocked, offer recovery in app |
-| Listening | Stop | Finishing, close capture before final decode |
-| Finishing | Current final result | Committing, spend write token |
-| Committing | Confirmed or uncertain | Ready, show only truthful feedback |
-| Any active state | Cancel, invalidation, lock, service loss | Invalidate immediately, dispose, hide or return to Ready |
+| Arming | Denial or error | Blocked, offer setup |
+| Listening or Finishing | Next stable chunk | Verify and write once, await confirmation before processing another |
+| Listening | Stop | Finishing, close capture and finalize once |
+| Finishing | Final flush acknowledged or empty | Ready, no further writes |
+| Any active state | Cancel, invalidation, lock, service loss or uncertainty | Invalidate immediately, dispose, preserve prior edits |
 | Any state | Late event for old session | Ignore |
 
 Recheck target on finalization even if all callbacks looked valid. Cross-process focus changes cannot be made atomic by a reducer. Treat any observed wrong-field write as a release blocker.
 
 ## Open constraints
 
-- A visible overlay does not by itself establish eligibility to start microphone capture. If a visible activity is required, test the focus handoff explicitly and require a fresh user action when the target changes. If no compliant interaction preserves the draft, pause cross-app rollout.
+- A visible overlay does not by itself establish eligibility to start microphone capture. If a direct tap cannot start capture compliantly in place, exclude that combination. No separate recorder or fallback engine.
 - Confirm runtime library sizes, device ABI support, native page alignment, cold initialization and memory limits before expanding the device list. Start on physical arm64 hardware.
 - A future iOS client would have its own Swift UI and capture lifecycle. Share only validated model assets, test fixtures and portable runtime interfaces. No Android overlay parity promise.
 

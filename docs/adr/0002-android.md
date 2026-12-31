@@ -13,3 +13,7 @@ Compose owns activity screens. A service-owned native View renders the overlay. 
 ## Alternatives and consequences
 
 Flutter and React Native offer shared layouts but still require platform integrations for these risks. Compose in a service window could reuse UI primitives but adds lifecycle ownership. The split requires visual parity tests. Retain it only if the native overlay passes focus, accessibility and teardown checks.
+
+## Implementation note · 0.6-dev
+
+The current debug build retains native Android Views for both surfaces to reuse the existing overlay and installed Android toolchain. Activity screens use bundled fonts, rendered Kip poses and system theme detection. Compose remains a proposal. Evaluate migration against large-text, accessibility and navigation tests before changing toolkits.

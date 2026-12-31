@@ -26,13 +26,13 @@ Use Bricolage Grotesque 800 for display text and Manrope 500–750 for body and 
 |---|---|---|
 | Keyboard visible | 54 dp bubble with 48 dp minimum hit area. Default right. Prefer last side. | Hide on loss of eligible editor. |
 | Drag | Follow finger on a safe horizontal track. Consume drag release without recording. | Snap to left or right. Settings provides the same choice. |
-| Tap | Reveal cancel and stop in 220 ms. Keep the editor focused. | Show listening only once capture actually starts. |
-| Listening | Input level drives the waveform. Timer uses elapsed time. Prototype uses synthetic bars. | Stop ends capture immediately. Cancel clears the session. |
-| Finishing | A small thinking pose replaces the meter. The demo simulates 520 ms. | Commit once when final text is available. Never delay the native result for artwork. |
+| Tap | Transition from Kip to a plum disc in 210 ms. Keep the editor focused. | Show listening only once capture actually starts. |
+| Listening | Five rounded bars respond to microphone level within the original hit target. | Tap the waveform to finish. Interruption drops pending speech and keeps inserted words. |
+| Finishing | The bars settle into dots while the remaining audio decodes. | Stream stable chunks while listening. Flush only the remaining words on Stop. Never delay the native result for artwork. |
 | Success | Show confirmation and guarded Undo for 4.5 s in the concept. | Dismiss on edit or focus change. Omit Undo in editors without safe verification. |
 | Failure | Static confused Kip and brief recovery text. Preserve the draft. | Return to idle. Never restart recording automatically. |
 
-Provide TalkBack actions for start, cancel, stop and side selection. Announce state changes, never each timer tick. Do not animate an idle overlay continuously. The gallery loops are for review. The live button should be still when idle. Reserve expressive poses for onboarding. Respect Android motion preferences with a static icon and recording label.
+Label the same button for start and finish in TalkBack. Offer side selection in Settings. Announce state changes, never each timer tick. Do not animate an idle overlay continuously. The gallery loops are for review. The live button should be still when idle. Reserve expressive poses for onboarding. Respect Android motion preferences with a static icon and recording label.
 
 ## Next designs after feasibility
 

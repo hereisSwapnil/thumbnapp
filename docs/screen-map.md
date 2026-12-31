@@ -1,6 +1,6 @@
 # Where each design belongs
 
-The [visual guide](design.md) specifies assets and motion. The [interactive study](../Thumbnapp.html) is a layout reference. Its yellow poster, navigation tabs, sample keyboard, simulated phone and chat are presentation material and do not ship in the app.
+The [visual guide](design.md) specifies assets and motion. The [interactive study](../Thumbnapp.html) is a layout reference. [Continuous dictation](adr/0004-streaming.md) supersede its sample behavior. Its yellow poster, navigation tabs, sample keyboard, simulated phone and chat are presentation material and do not ship in the app.
 
 ## App-owned screens
 
@@ -10,7 +10,7 @@ The [visual guide](design.md) specifies assets and motion. The [interactive stud
 | 3, 5 | [Languages](../exports/languages.png), Compose | Reading pose, one bundled English row | Verify pack before displaying ready. Corruption disables activation and offers repair guidance. |
 | 2, 5 | [Microphone](../exports/mic.png) and [access disclosure](../exports/access.png), Compose | One action per page. Use direct language and visible decline. | Ask for recording permission in context. Explain precisely what accessibility can read and do. Open system settings after affirmative consent. Re-query OS state on resume. Denial retains access to help and settings. |
 | 4, 5 | Practice and [completion](../exports/success.png) | App-owned disposable field, stable button, one short celebration | Test a real utterance locally. Separate permission completion from successful practice. Clear the sample on exit. |
-| 5 | [Home](../exports/home.png), Compose | Resting Kip and concise readiness status | Show missing prerequisites and one repair action. Never claim ready while the service is off. |
+| 5 | [Home](../exports/home.png), Compose | Resting Kip and concise readiness status | Require all necessary permissions for activation. Show missing prerequisites and one repair action. Never claim ready while the service is off. |
 | 5 | [Settings](../exports/settings.png), Compose | Quiet rows, native switches, text labels | Persist button side, motion and hint. Provide access revocation instructions, language status, privacy and open-source notices. |
 
 ## Above another app
@@ -18,7 +18,7 @@ The [visual guide](design.md) specifies assets and motion. The [interactive stud
 | Phase | Control | Behavior |
 |---|---|---|
 | 1 | [Idle bubble](../exports/floating.png) | Native overlay, 54 dp initial size. Use the compact icon plus mic badge. Position above the keyboard and clear of the active field. Hide when no safe position exists. |
-| 2 | [Recording strip](../exports/listening.png) | Plum surface, stable cancel and stop targets at least 48 dp each. Meter follows real levels. Narrow layouts remove decoration before controls. An active recorder always needs an accessible stop path. |
+| 2 | Listening | Keep the same 48–54 dp button. A plum disc with five gold bars tracks input level. Tap again to finish. The system notification retains Stop. |
 | 4 | Finalizing and [inserted](../exports/inserted.png) | Show thinking pose only for visible waits. Acknowledge a verified edit, otherwise return to idle without claiming success. Provide Undo only when safe. |
 | 4 | Failure | Silence offers retry. Lost focus discards the session. Permission loss stops capture and offers setup. Never overlay private draft text or show technical errors above host apps. |
 
