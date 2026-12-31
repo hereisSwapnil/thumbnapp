@@ -25,6 +25,8 @@ def fetch(job):
             shutil.copyfileobj(src,dst)
 jobs = [(f'https://huggingface.co/TelegramMessenger/TinyASR/resolve/{pack}/models/{name}',Path('cache')/name,sha) for name,sha in [
     ('en-ru-uk.tzf.gz','5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53'),
+    ('hi-mr-ur.tzf.gz','e3e961db0dfb0fc7508b70015280a1e7aae97d5a458840ca08b7d475e59a94ed'),
+    ('tinylid.bin.gz','40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876'),
     ('silero_vad.onnx.gz','4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13')]]
 jobs.append((f'https://raw.githubusercontent.com/dkaraush/tinyasr/{revision}/models/tinypar.tpar.gz',
              Path('cache/tinypar.tpar.gz'), 'e8b35212b43fd673de7fd86ced813fe44a2b126132a52b1c394d227e04917f4c'))

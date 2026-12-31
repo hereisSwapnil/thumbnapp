@@ -27,7 +27,7 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
         assets.srcDir("../native/out/assets")
         jniLibs.srcDir("../native/out/jni")
     }
-    androidResources.noCompress += listOf("tzf", "onnx", "tpar")
+    androidResources.noCompress += listOf("tzf", "onnx", "tpar", "bin")
     defaultConfig {
         applicationId = "app.hereisswapnil.thumbnapp"
         minSdk = 33

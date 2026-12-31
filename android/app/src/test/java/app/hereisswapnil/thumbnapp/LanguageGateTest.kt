@@ -27,10 +27,11 @@ class LanguageGateTest {
         assertNull(gate.acceptDetection("hi", 0.55f))
         assertNull(gate.language)
 
+        repeat(50) { gate.offer(frame(2)) }
         assertTrue(gate.shouldCheckLanguage)
         val replay = gate.acceptDetection("hi", 0.80f)
         assertEquals(Language.HINDI, gate.language)
-        assertEquals(50, replay!!.size)
+        assertEquals(100, replay!!.size)
     }
 
     @Test fun unknownLanguageFallsBackToEnglishOnlyAtFinish() {

@@ -30,6 +30,7 @@ internal class SpeechWorker(assets: AssetManager) : AutoCloseable {
         private val paragraphs: Boolean = false,
         private val accelerated: Boolean = true,
         private val beam: Int = if (onBatch != null && vocabulary.isBlank()) 1 else 2,
+        private val autoLanguage: Boolean = true,
         private val failure: () -> Unit
     ) {
         // Leave one slot for the final marker even at the 150-frame limit.
@@ -116,22 +117,61 @@ internal class SpeechWorker(assets: AssetManager) : AutoCloseable {
 
         private fun decode() {
             if (cancelled) return
+            val gate = if (autoLanguage) LanguageGate() else null
             try {
-                checkNotNull(model).Stream(
-                    beam = beam, vocabulary = vocabulary, paragraphs = paragraphs, accelerated = accelerated
-                ).use { stream ->
+                var stream: TinyAsr.Stream? = null
+
+                fun open(language: Language, replay: List<ShortArray>) {
+                    stream = checkNotNull(model).Stream(
+                        language = language, beam = beam, vocabulary = vocabulary,
+                        paragraphs = paragraphs, accelerated = accelerated
+                    )
+                    replay.forEach { samples ->
+                        try { push(checkNotNull(stream), samples) } finally { samples.fill(0) }
+                    }
+                }
+
+                fun detectIfReady() {
+                    val current = gate ?: return
+                    if (!current.shouldCheckLanguage) return
+                    val result = checkNotNull(model).detect(current.snapshot())
+                    if (result == null) {
+                        current.acceptDetection("", 0f)
+                        return
+                    }
+                    val replay = current.acceptDetection(result.first, result.second) ?: return
+                    open(current.language ?: Language.ENGLISH, replay)
+                }
+
+                try {
                     while (!cancelled) {
                         val frame = frames.take()
                         if (cancelled) { frame.fill(0); return }
                         val final = frame === end
+                        if (final) {
+                            if (stream == null) {
+                                val current = gate
+                                if (current != null) open(current.language ?: Language.ENGLISH, current.finish())
+                                else open(Language.ENGLISH, emptyList())
+                            }
+                            push(checkNotNull(stream), null)
+                            return
+                        }
                         try {
-                            push(stream, if (final) null else frame)
+                            if (stream == null && gate != null) {
+                                gate.offer(frame)
+                                detectIfReady()
+                            } else {
+                                push(checkNotNull(stream), frame)
+                            }
                         } finally {
                             frame.fill(0)
                             if (frame.size == 320) reusable.offer(frame)
                         }
-                        if (final) return
                     }
+                } finally {
+                    gate?.cancel()
+                    stream?.close()
                 }
             } catch (_: Exception) {
                 deliver(failure)

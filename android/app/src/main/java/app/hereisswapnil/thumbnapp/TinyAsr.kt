@@ -5,15 +5,20 @@ import org.json.JSONArray
 import java.security.MessageDigest
 
 /** All native operations for one instance run on a single worker thread. */
-class TinyAsr(assets: AssetManager) : AutoCloseable {
-    private external fun load(assets: AssetManager, verifiedPara: Boolean): Long
+internal class TinyAsr(private val assets: AssetManager) : AutoCloseable {
+    private external fun load(assets: AssetManager, pack: String, verifiedPara: Boolean): Long
     private external fun unload(model: Long)
-    private external fun open(model: Long, beam: Int, context: ByteArray?, bias: Float,
+    private external fun loadLid(assets: AssetManager): Long
+    private external fun unloadLid(model: Long)
+    private external fun detect(lid: Long, audio: ShortArray): ByteArray?
+    private external fun open(model: Long, language: String, beam: Int, context: ByteArray?, bias: Float,
                               paragraphs: Boolean, accelerated: Boolean): Long
     private external fun feed(session: Long, samples: ShortArray?): ByteArray?
     private external fun close(session: Long)
 
-    private var model = 0L
+    private val models = mutableMapOf<String, Long>()
+    private var lid = 0L
+    private var verifiedParaAvailable = false
     init {
         System.loadLibrary("kip_asr")
         fun verified(name: String, digest: String): Boolean {
@@ -29,15 +34,31 @@ class TinyAsr(assets: AssetManager) : AutoCloseable {
             return sha.digest().joinToString("") { "%02x".format(it) } == digest
         }
         check(verified("en-ru-uk.tzf", "78ab8bfdf294829dcc804ec9403283bb9ce4e69483ea59812c49ea5934b7ee69"))
+        check(verified("hi-mr-ur.tzf", "8b936c34c4aa1857425c016e5e304db87419129d3509835fd539ade5ddd4a133"))
+        check(verified("tinylid.bin", "fd4535843d26625a3267b5ca269e145007c62188da718672930bb409653e64bc"))
         check(verified("silero_vad.onnx", "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31"))
         val verifiedPara = try {
             verified("tinypar.tpar", "0a1d94dd4580a67ba3a38946ff66681e2640bf02e411604410a12b6103896ac9")
         } catch (_: java.io.IOException) { false }
-        model = load(assets, verifiedPara)
-        check(model != 0L)
+        verifiedParaAvailable = verifiedPara
+        lid = loadLid(assets)
+        check(lid != 0L)
+    }
+
+    private fun model(language: Language): Long {
+        return models.getOrPut(language.code) {
+            load(assets, language.model, language == Language.ENGLISH && verifiedParaAvailable).also { check(it != 0L) }
+        }
+    }
+
+    internal fun detect(audio: ShortArray): Pair<String, Float>? {
+        val bytes = detect(lid, audio)?.decodeToString() ?: return null
+        val parts = bytes.split('|', limit = 2)
+        return parts.getOrNull(0)?.let { code -> parts.getOrNull(1)?.toFloatOrNull()?.let { code to it } }
     }
 
     inner class Stream(
+        language: Language = Language.ENGLISH,
         beam: Int = 2,
         vocabulary: String = "",
         bias: Float = 3f,
@@ -46,7 +67,7 @@ class TinyAsr(assets: AssetManager) : AutoCloseable {
         private val observe: ((JSONArray) -> Unit)? = null
     ) : AutoCloseable {
         init { require(beam in 1..6 && vocabulary.length <= 1024 && '\u0000' !in vocabulary) }
-        private var handle = open(model, beam, vocabulary.takeIf { it.isNotBlank() }?.encodeToByteArray(),
+        private var handle = open(model(language), language.code, beam, vocabulary.takeIf { it.isNotBlank() }?.encodeToByteArray(),
             bias, paragraphs, accelerated)
             .also { check(it != 0L) }
         private var finished = false
@@ -76,8 +97,10 @@ class TinyAsr(assets: AssetManager) : AutoCloseable {
     }
 
     override fun close() {
-        if (model != 0L) unload(model)
-        model = 0
+        models.values.forEach { unload(it) }
+        models.clear()
+        if (lid != 0L) unloadLid(lid)
+        lid = 0
     }
 }
 
