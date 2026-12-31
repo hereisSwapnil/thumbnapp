@@ -1,5 +1,9 @@
 # Test and verification plan
 
+## English/Hindi automatic language detection · 31 December 2026
+
+The implementation bundles the English and Hindi TinyASR packs plus `tinylid`. The worker buffers audio before confirmed insertion, checks language after 1, 2 and 5 seconds of accumulated audio with decreasing confidence thresholds, then replays the buffer through the selected recognizer. Low-confidence or unsupported results fall back to the likeliest supported language at Stop, or English when no usable result exists. JVM coverage in `LanguageGateTest` verifies buffering, confidence retries, fallback and cancellation. Full JVM tests, debug APK assembly and debug lint passed. A physical-device Hindi/English accuracy and latency trial remains unrun.
+
 ## Web-style confirmed insertion · 31 December 2026
 
 The debug APK and instrumentation APK built successfully. All 28 JVM tests passed. Lint reported 0 errors and 9 warnings. The [host comparison](web-replay.md) matched all 263 batches across 28 synthetic traces on the repeat run. This compares rendering of identical events, not acoustic accuracy across platforms.
