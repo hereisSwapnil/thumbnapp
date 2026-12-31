@@ -1,114 +1,88 @@
-# Thumbnapp
+<div align="center">
+  <img src="docs/media/logo.png" alt="Thumbnapp logo" width="128" />
 
-**Keep your keyboard. Retire your thumbs.**
+  # Thumbnapp
 
-An Android-first concept for offline dictation from a floating button. The user keeps their current input method. Kip, a sleeping thumb, appears near supported editors. Tap to start, watch stable words appear, then tap the same button to finish. You decide whether to send.
+  **Keep your keyboard. Retire your thumbs.**
 
-## Android development
+  Offline English dictation for Android. Kip, a floating thumb button, sits above the keyboard you already use. Tap to speak, tap again to finish, then send only when you choose.
 
-Start with the [phased delivery plan](docs/delivery.md). Thumbnapp includes native onboarding, Home, real English dictation practice and automatic editor detection. The compatibility and release gates remain open. See the [approved streaming behavior](docs/adr/0004-streaming.md). A separate test APK remains available for compatibility trials. Support depends on the editor and available space above the keyboard.
+  [Download the APK](https://github.com/hereisSwapnil/thumbnapp/releases/latest)
+</div>
 
-- [Architecture and language choices](docs/architecture.md) and [decision records](docs/adr/README.md)
-- [Screen-by-screen implementation](docs/screen-map.md) and [visual system](docs/design.md)
-- [Testing, measurable gates and evidence template](docs/verification.md)
-- [Platform feasibility notes and policy sources](docs/android-plan.md)
-- [Release APK, Android App Bundle and signing configuration](android/release.md)
+Thumbnapp is a dictation companion for the keyboard, messages, and apps you already write in. Open a text field, speak naturally, and review the draft before you send.
 
-## Run the debug app
+Speech stays on the phone. The English pack ships with the app. There is no account, no cloud fallback, and no transcript history.
 
-Use JDK 17, Android SDK 36, NDK 27.1.12297006, Rust 1.91.1, Python 3, curl and a physical arm64 API 33+ device. Set ANDROID_HOME to your SDK directory. The first build fetches pinned sources and weights. The app itself needs no network access.
+## See it in the app
 
-```sh
-cd android
-rustup target add aarch64-linux-android
-./gradlew lintDebug assembleDebug
-# Optional test host
-adb install -r fixture/build/outputs/apk/debug/fixture-debug.apk
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n app.hereisswapnil.thumbnapp.harness/app.hereisswapnil.thumbnapp.MainActivity
-```
+These screens are from Thumbnapp itself.
 
-### First run · 0.12-dev
+| Welcome | Home | Settings |
+| :---: | :---: | :---: |
+| ![Thumbnapp welcome screen with Kip waving](docs/media/welcome.png) | ![Thumbnapp home screen, Thumbs off duty](docs/media/home.png) | ![Thumbnapp settings for Kip, preview, and vocabulary](docs/media/settings.png) |
 
-1. Tap **Get started** to review local speech processing and the included English pack. Setup skips existing grants. **Not now** opens Home, where **Continue setup** resumes missing steps.
-2. Grant microphone and notification access. Review the accessibility disclosure, check the consent box and enable **Thumbnapp · Kip** in Android Accessibility → Installed apps. Return to Thumbnapp. Recording requires a separate tap on Kip.
-3. Choose **Try dictation** or **Practice dictation** on Home. Tap Kip and speak when the practice indicator says **Listening**. Tap Kip again to finish the pending phrase. Leaving the field interrupts recording and keeps inserted words. For a phrase check, start with an empty practice field and read the displayed sentence. Practice compares the words without punctuation or case, and times the first verified write from your tap, including any pause before you speak. Leaving practice clears its draft.
-4. Focus an ordinary text field in any app to show Kip automatically. Passwords, private input modes, unsupported field types and editors without a usable connection may hide Kip. Other apps control saving and syncing. Pause briefly before stopping and review the draft before sending.
-5. Use **Settings** to change Kip’s side, hide the practice hint, reduce motion or replay setup. Dragging Kip also remembers its side. **Privacy** links to Android settings and bundled licenses. See also the [draft privacy notice](docs/privacy.md).
+| Setup: voice stays here | English is ready | Kip is ready |
+| :---: | :---: | :---: |
+| ![Setup screen explaining on-device speech](docs/media/privacy-setup.png) | ![Setup screen showing the bundled English pack](docs/media/english-ready.png) | ![Setup complete screen inviting a practice dictation](docs/media/kip-ready.png) |
 
-The app follows the system theme. To regenerate the Android illustrations from the source vectors, run `uv run --no-project --with cairosvg python scripts/android_art.py` from the repository root with Cairo installed.
+| Privacy | Offline language |
+| :---: | :---: |
+| ![Thumbnapp privacy screen](docs/media/privacy.png) | ![Offline English language screen](docs/media/offline-language.png) |
 
-### Offline speech and personal vocabulary
+<p align="center">
+  <img src="docs/media/app-tour.gif" alt="Thumbnapp walkthrough from welcome to home, settings, and privacy" width="280" />
+</p>
 
-The debug app is labeled **Thumbnapp Test** and uses separate permissions and preferences. Open Settings → Personal vocabulary to add uncommon names, one per line. Save to apply hints on the next recording, or clear the list and save to remove them. Hints can influence similar-sounding words. Review the draft before sending.
+## How it works
 
-**Insert confirmed text** and **Show live preview** are on by default. Watch the current phrase change in Practice or beside Kip. The lighter words are the newest guesses. Only TinyASR’s confirmed words enter the draft. Some fields cannot provide the readback this mode requires. Turning off preview keeps confirmed insertion. Turning off confirmed insertion restores early writes, which may miss corrections.
+1. **Set up once.** Review on-device speech, allow the microphone and notifications, then enable **Thumbnapp · Kip** in Android Accessibility.
+2. **Open any ordinary text field.** Kip appears above the keyboard when the field can accept dictation. Password and private fields keep Kip hidden.
+3. **Tap Kip and speak.** Confirmed words enter the draft as you talk. A live preview can show the newest guesses before they are confirmed.
+4. **Tap Kip again to finish.** Pause briefly, read the draft, and send it yourself. Thumbnapp never presses Send.
 
-Practice can add line and paragraph breaks to longer recordings on Stop using bundled TinyPar. External editors keep earlier writes intact. On supported devices, **Raw microphone** requests unprocessed input for comparison. The standard microphone is the default.
+Practice dictation lives inside the app, so you can try a phrase before using Kip in other apps.
 
-See the [implementation and comparison](docs/tinyasr-web-parity.md) and [replay instructions](docs/web-replay.md).
+## What you get
 
-### Phone-only recognition check
+- **Keep your keyboard.** Gboard, Samsung Keyboard, or whatever you already type with stays in place.
+- **A floating control.** Drag Kip to the left or right. The same button starts and stops recording.
+- **Offline English.** Recognition runs on the device with the included speech pack.
+- **Confirmed insertion.** By default, Kip waits for a stable phrase before writing. You can switch to earlier writes in Settings.
+- **Live preview.** Watch tentative words beside Kip or in Practice, or turn the preview off.
+- **Personal vocabulary.** Add uncommon names or terms, one per line. Hints stay on the phone until you clear them.
+- **You stay in control.** Review the draft. The receiving app owns the text after it is inserted.
 
-The optional instrumentation APK uses digital silence and a generated spoken fixture. Build the fixture with macOS say and FFmpeg. No audio is committed to Git. Set ANDROID_SERIAL to the physical phone before installing. Instrumentation restarts the app process, so end any dictation first.
+## Privacy
 
-```sh
-cd android
-./native/fixture.sh
-# Optional six-voice accuracy set for the accuracy run below
-bash native/accuracy.sh
-./gradlew :app:assembleDebugAndroidTest
-adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell am instrument -w app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
-# With Home already set up and the phone unlocked, check the wide layout in landscape
-adb shell am instrument -w -e wide true app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
-# Confirmed worker, verified Practice writes and paragraph formatting
-adb shell am instrument -w -e parity true app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
-# Beam 1 and 2, stock and accelerated refresh, paragraph isolation
-adb shell am instrument -w -e tuning true app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
-# Compare generated English speech at six speaking rates
-adb shell am instrument -w -e accuracy true app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
-# Compare beam widths, streaming policies and personal vocabulary
-adb shell am instrument -w -e compare true app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
-# Score the noisy and fast variants separately
-adb shell am instrument -w -e challenging true app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
-# One 15-minute worker session with minute-by-minute memory and thermal readings
-adb shell am instrument -w -e endurance true app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
-# Check a single continuous 73-second worker session using generated speech
-adb shell am instrument -w -e sustained true app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
-# Repeat with 30 ten-second inputs, padded with leading silence
-adb shell am instrument -w -e extended true app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
-# Restore service binding after Android stops the instrumentation target
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
+Recording starts only after you tap Kip. Audio is processed on the phone and cleared as it is used. Thumbnapp keeps no recordings and no typing history.
 
-## Browser design reference
+Kip uses Accessibility to find a supported field, place the button, and verify each edit. Turn Kip off any time from Thumbnapp → Privacy, or from Android Accessibility.
 
-Open [Thumbnapp.html](Thumbnapp.html) directly in a browser. It bundles its own fonts, vectors and scripts. No account, server or network required.
+Inserted text belongs to the app you are writing in, which may store or sync it under its own rules. Avoid dictating secrets. A draft [privacy notice](docs/privacy.md) describes the current behavior in more detail.
 
-- **Demo** — drag Kip to either side. Type something or select part of a draft, tap the thumb, then tap the square. Try Undo, Cancel or Escape. The send control only adds a bubble to this local page.
-- **App** — walk through the proposed permission flow, pause it or open Home. Settings lets you change side, tap hint and mascot motion.
-- **Brand** — inspect the wordmark, icons, colors and 15 animated poses.
+## Get the app
 
-[Watch the silent clip](exports/floating-demo.mp4) · [Screen exports](exports) · [Design guide](docs/design.md) · [Android plan](docs/android-plan.md)
+Download **Thumbnapp 1.0.1** from the [latest GitHub release](https://github.com/hereisSwapnil/thumbnapp/releases/latest).
 
-The HTML is an earlier design prototype with insertion on Stop. The conversation, keyboard, timers and fixed English transcription are simulated. No microphone, native accessibility service, system permissions or TinyASR weights are included. Claims in mock screens describe intended product behavior.
+The release APK is the signed install file for a 64-bit ARM phone. An Android App Bundle is included for store packaging.
 
-Thumbnapp is a working name. [Thumbnap: App Blocker](https://play.google.com/store/apps/details?id=com.thumbrest.app&hl=en_IN) already exists. Review the name, including phonetic similarity, before registering public identifiers or publishing. The mascot and name assets are separable.
+1. Download `Thumbnapp-1.0.1.apk`.
+2. Allow installs from the browser or files app you used, if Android asks.
+3. Open Thumbnapp and finish setup, including **Thumbnapp · Kip**.
+4. Open a text field and tap Kip above the keyboard.
 
-## Reproduce
+Thumbnapp needs a 64-bit ARM Android phone. Use the same signing key for later updates so Android can install them over this build.
 
-Use Python 3.13, Node with npm, Chrome and FFmpeg. The checked-in HTML runs independently of these build tools.
+## Developers
 
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python scripts/build.py
-npm ci --ignore-scripts
-npm test
-node scripts/reel.cjs
-```
+Build notes, architecture, and release signing live in the repo docs:
 
-Edit the layout in [prototype/index.html](prototype/index.html) and the vector sources in [scripts/art.py](scripts/art.py). The build regenerates the SVGs, color tokens and standalone HTML. Keep the palette in sync with the prototype styles when changing brand colors. Screenshots and the video are regenerated separately by the last two commands. The tests check the bundled artifact at six widths and check for outgoing page requests. They do not assess Android compatibility.
+- [Android release build](android/release.md)
+- [Delivery plan](docs/delivery.md)
+- [Architecture](docs/architecture.md)
+- [Design](docs/design.md)
 
-Font licenses accompany Bricolage Grotesque and Manrope in [brand/fonts](brand/fonts). The wordmark is outlined.
+<div align="center">
+  Made by <a href="https://github.com/hereisSwapnil">hereisSwapnil</a>
+</div>
