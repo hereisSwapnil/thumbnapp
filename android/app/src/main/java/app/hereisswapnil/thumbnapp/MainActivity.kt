@@ -1,4 +1,4 @@
-package local.thumbnapp
+package app.hereisswapnil.thumbnapp
 
 import android.Manifest
 import android.animation.ValueAnimator

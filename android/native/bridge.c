@@ -5,7 +5,7 @@
 #include <unistd.h>
 #include "tinyasr.h"
 
-#define METHOD(name) Java_local_thumbnapp_TinyAsr_##name
+#define METHOD(name) Java_app_hereisswapnil_thumbnapp_TinyAsr_##name
 static void wipe(void *p, size_t n) { volatile unsigned char *b = p; while (n--) *b++ = 0; }
 
 JNIEXPORT jlong JNICALL METHOD(load)(JNIEnv *env, jobject self, jobject assets) {

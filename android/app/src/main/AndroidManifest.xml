@@ -4,7 +4,7 @@
     <application android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:enableOnBackInvokedCallback="true" android:allowBackup="false" android:icon="@drawable/kip" android:label="Thumbnapp">
         <service android:name=".KipService" android:exported="true"
-            android:label="Thumbnapp · Kip" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            android:label="Thumbnapp" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>

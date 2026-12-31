@@ -1,4 +1,4 @@
-package local.thumbnapp
+package app.hereisswapnil.thumbnapp
 
 import android.content.res.AssetManager
 import android.os.Bundle

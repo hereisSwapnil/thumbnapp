@@ -1,4 +1,4 @@
-package local.thumbnapp
+package app.hereisswapnil.thumbnapp
 
 import android.animation.ValueAnimator
 import android.accessibilityservice.AccessibilityService

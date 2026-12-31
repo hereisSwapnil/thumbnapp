@@ -1,4 +1,4 @@
-package local.thumbnapp
+package app.hereisswapnil.thumbnapp
 
 import android.media.AudioManager
 import local.thumbnapp.MicRoute.State

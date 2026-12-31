@@ -21,7 +21,7 @@ val releaseCredentials = listOf(
 ).associateWith { providers.environmentVariable(it).orNull ?: dotEnv[it] }
 
 configure<com.android.build.api.dsl.ApplicationExtension> {
-    namespace = "local.thumbnapp"
+    namespace = "app.hereisswapnil.thumbnapp"
     compileSdk = 36
     sourceSets.getByName("main") {
         assets.srcDir("../native/out/assets")
@@ -29,12 +29,12 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
     }
     androidResources.noCompress += listOf("tzf", "onnx")
     defaultConfig {
-        applicationId = "local.thumbnapp"
+        applicationId = "app.hereisswapnil.thumbnapp"
         minSdk = 33
         targetSdk = 36
         versionCode = 12
-        testInstrumentationRunner = "local.thumbnapp.RecognitionCheck"
-        versionName = "0.12"
+        testInstrumentationRunner = "app.hereisswapnil.thumbnapp.RecognitionCheck"
+        versionName = "1.0"
     }
     val keyPropsFile = rootProject.file("key.properties")
     val releaseKey = if (keyPropsFile.isFile) {

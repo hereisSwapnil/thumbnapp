@@ -1,4 +1,4 @@
-package local.thumbnapp
+package app.hereisswapnil.thumbnapp
 
 /** No text or Android handles in the target snapshot. */
 data class Target(val generation: Long, val revision: Long, val start: Int, val end: Int)
