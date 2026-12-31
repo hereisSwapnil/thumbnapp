@@ -8,7 +8,7 @@ import java.util.concurrent.TimeUnit
 
 /** Exercise the same confirmed worker, reducer, formatting and verified Practice writes as Kip.
  * Only synthetic PCM and an isolated, in-memory EditText are used. */
-internal fun RecognitionCheck.checkParity(assets: AssetManager, speech: List<ShortArray>, results: Bundle) {
+internal fun RecognitionCheck.checkParity(assets: AssetManager, speech: List<ShortArray>, results: Bundle, live: String? = null) {
     SpeechWorker(assets).use { worker ->
         val deadline = SystemClock.elapsedRealtime() + 10000
         while (!worker.ready && !worker.failed && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(20)
@@ -51,6 +51,12 @@ internal fun RecognitionCheck.checkParity(assets: AssetManager, speech: List<Sho
                             results.putLong("firstVerifiedWriteMs", SystemClock.elapsedRealtime() - start)
                         if (update.final) {
                             check(!session.active && update.open.isEmpty() && update.tail.isEmpty())
+                            if (live != null) {
+                                check(frozen.any { it in 'अ'..'ह' } == (live == "hi"))
+                                check(frozen.isNotBlank())
+                                done.countDown()
+                                return@Input
+                            }
                             val formatted = checkNotNull(update.replacement)
                             check(formatted.replace(Regex("\\s+"), " ") == frozen)
                             check(Regex("meeting notes", RegexOption.IGNORE_CASE).findAll(frozen).count() == 4)
@@ -74,12 +80,15 @@ internal fun RecognitionCheck.checkParity(assets: AssetManager, speech: List<Sho
         try {
             check(id > 0)
             val block = speech + List(70) { ShortArray(320) }
-            repeat(block.size * 4) { i ->
+            repeat(block.size * (if (live == null) 4 else 1)) { i ->
                 if (done.count == 0L) throw failure ?: error("Unexpected finish")
                 SystemClock.sleep((start + (i + 1) * 20L - SystemClock.elapsedRealtime()).coerceAtLeast(0))
                 check(input.offer(block[i % block.size], 320))
             }
             runOnMainSync { stop = SystemClock.elapsedRealtime(); session.stop(id) }
+            check(results.containsKey("firstPreviewMs") && results.containsKey("firstVerifiedWriteMs")) {
+                "Missing live output before Stop for $live"
+            }
             input.finish()
             check(done.await(10, TimeUnit.SECONDS))
             failure?.let { throw it }

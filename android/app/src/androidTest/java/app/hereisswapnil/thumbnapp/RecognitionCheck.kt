@@ -118,6 +118,7 @@ class RecognitionCheck : Instrumentation() {
     private var extended = false
     private var compare = false
     private var tuning = false
+    private var live = false
     private var parity = false
     override fun onCreate(arguments: Bundle?) {
         wide = arguments?.getString("wide") == "true"
@@ -128,6 +129,7 @@ class RecognitionCheck : Instrumentation() {
         extended = arguments?.getString("extended") == "true"
         compare = arguments?.getString("compare") == "true"
         tuning = arguments?.getString("tuning") == "true"
+        live = arguments?.getString("live") == "true"
         parity = arguments?.getString("parity") == "true"
         start()
     }
@@ -183,6 +185,19 @@ class RecognitionCheck : Instrumentation() {
             val buffer = ByteBuffer.wrap(context.assets.open("phrase.pcm").use { it.readBytes() })
                 .order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
             val speech = List(buffer.remaining() / 320) { ShortArray(320).also { buffer.get(it) } }
+            if (live) {
+                val hi = ByteBuffer.wrap(context.assets.open("live-hi.pcm").use { it.readBytes() })
+                    .order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                val hindi = List(hi.remaining() / 320) { ShortArray(320).also { hi.get(it) } }
+                for ((tag, clip) in listOf("hi" to hindi, "en" to speech)) {
+                    val times = Bundle()
+                    checkParity(targetContext.assets, clip, times, tag)
+                    results.putBundle(tag, times)
+                    sendStatus(1, times)
+                }
+                finish(Activity.RESULT_OK, results)
+                return
+            }
             if (parity) {
                 checkParity(targetContext.assets, speech, results)
                 finish(Activity.RESULT_OK, results)

@@ -46,9 +46,13 @@ internal class TinyAsr(private val assets: AssetManager) : AutoCloseable {
         check(lid != 0L)
     }
 
+    val currentLanguage get() = modelLanguage ?: Language.ENGLISH
+
     private fun model(language: Language): Long {
         if (modelLanguage != language) {
             if (modelHandle != 0L) unload(modelHandle)
+            modelHandle = 0L
+            modelLanguage = null
             modelHandle = load(assets, language.model, language == Language.ENGLISH && verifiedParaAvailable)
                 .also { check(it != 0L) }
             modelLanguage = language
@@ -63,12 +67,12 @@ internal class TinyAsr(private val assets: AssetManager) : AutoCloseable {
     }
 
     inner class Stream(
-        language: Language = Language.ENGLISH,
         beam: Int = 2,
         vocabulary: String = "",
         bias: Float = 3f,
         paragraphs: Boolean = false,
         accelerated: Boolean = true,
+        language: Language = Language.ENGLISH,
         private val observe: ((JSONArray) -> Unit)? = null
     ) : AutoCloseable {
         init { require(beam in 1..6 && vocabulary.length <= 1024 && '\u0000' !in vocabulary) }

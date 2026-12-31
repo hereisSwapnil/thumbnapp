@@ -1,6 +1,10 @@
 # Test and verification plan
 
-## English/Hindi automatic language detection · 31 December 2026
+## Live bilingual regression · 31 December 2026
+
+The previous gate failed tests for prolonged silence and uncertain speech. After the fix, JVM tests, debug lint and both debug builds passed. Generate clips with `android/native/fixture.sh` and run RecognitionCheck with `-e live true`. On an API 33 arm64 emulator the paced Hindi fixture reached preview at 374 ms and verified EditText insertion at 4,884 ms. English reached preview at 382 ms and insertion at 1,592 ms. Both wrote before Stop. These single runs exclude microphone startup, overlay rendering and physical-device editors. Coverage percentage was not measured.
+
+## Initial English/Hindi automatic language detection (superseded) · 31 December 2026
 
 The implementation bundles the English and Hindi TinyASR packs plus `tinylid`. The worker buffers audio before confirmed insertion, checks language after 1, 2 and 5 seconds of accumulated audio with decreasing confidence thresholds, then replays the buffer through the selected recognizer. Low-confidence or unsupported results fall back to the likeliest supported language at Stop, or English when no usable result exists. JVM coverage in `LanguageGateTest` verifies buffering, confidence retries, fallback and cancellation. Full JVM tests, debug APK assembly and debug lint passed. A physical-device Hindi/English accuracy and latency trial remains unrun.
 

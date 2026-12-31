@@ -54,4 +54,12 @@ class LanguageGateTest {
         gate.finish()
         assertEquals(Language.ENGLISH, gate.language)
     }
+    @Test fun ongoingPartialBoundsWaitEvenWithoutDetectorResult() {
+        val gate = LanguageGate()
+        repeat(101) {
+            gate.offer(ShortArray(320), hasWords = true)
+            if (gate.shouldCheckLanguage) gate.acceptDetection("", 0f)
+        }
+        assertTrue(gate.mustResolve)
+    }
 }

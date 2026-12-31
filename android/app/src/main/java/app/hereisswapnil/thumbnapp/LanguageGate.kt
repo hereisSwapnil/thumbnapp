@@ -10,82 +10,62 @@ internal enum class Language(val code: String, val model: String) {
     }
 }
 
-/**
- * Holds the beginning of a recording until a language is selected. No audio
- * escapes this object except through the replay list returned by select/finish.
- */
-internal class LanguageGate(
-    private val checks: IntArray = intArrayOf(16_000, 32_000, 80_000),
-    private val thresholds: FloatArray = floatArrayOf(0.70f, 0.62f, 0.55f)
-) {
-    init { require(checks.size == thresholds.size && checks.indices.drop(1).all { checks[it - 1] < checks[it] }) }
-
-    private val buffered = ArrayList<ShortArray>()
-    private var bufferedSamples = 0
-    private var checkIndex = 0
-    private var lastCandidate: Language? = null
-    private var lastProbability = 0f
+/** A rolling three-second replay window. Silence never exhausts the retries. */
+internal class LanguageGate(private val fallback: Language = Language.ENGLISH) {
+    private val buffered = ArrayDeque<ShortArray>()
+    private var samples = 0
+    private var untilCheck = 16000
+    private var candidate: Language? = null
     var language: Language? = null
         private set
+    val shouldCheckLanguage get() = language == null && untilCheck <= 0
 
-    val hasBufferedAudio get() = buffered.isNotEmpty()
-    val shouldCheckLanguage get() = language == null && checkIndex < checks.size && bufferedSamples >= checks[checkIndex]
-    val currentThreshold get() = thresholds.getOrElse(checkIndex) { thresholds.last() }
-    val speechSamples get() = bufferedSamples
+    private var sinceWords = 0
+    val mustResolve get() = sinceWords >= 32000
+
+    fun offer(frame: ShortArray, hasWords: Boolean = false) {
+        if (hasWords || sinceWords > 0) sinceWords += frame.size
+        check(language == null)
+        buffered.addLast(frame.copyOf())
+        samples += frame.size
+        untilCheck -= frame.size
+        while (samples > 48000) {
+            val old = buffered.removeFirst()
+            samples -= old.size
+            old.fill(0)
+        }
+    }
 
     fun snapshot(): ShortArray {
-        val audio = ShortArray(bufferedSamples)
+        val audio = ShortArray(samples)
         var offset = 0
-        buffered.forEach { frame ->
+        for (frame in buffered) {
             frame.copyInto(audio, offset)
             offset += frame.size
         }
         return audio
     }
 
-    fun offer(frame: ShortArray): List<ShortArray>? {
-        language?.let { return listOf(frame) }
-        buffered += frame.copyOf()
-        bufferedSamples += frame.size
-        return null
-    }
-
-    fun acceptDetection(code: String, probability: Float): List<ShortArray>? {
-        if (language != null) return null
-        val selected = Language.fromCode(code)
-        if (selected != null && probability > lastProbability) {
-            lastCandidate = selected
-            lastProbability = probability
-        }
-        val confident = selected != null && probability >= currentThreshold
-        if (!confident) {
-            checkIndex = (checkIndex + 1).coerceAtMost(checks.size)
-            return null
-        }
-        return select(selected!!)
-    }
-
-    fun select(selected: Language): List<ShortArray> {
-        if (language != null) return emptyList()
-        language = selected
-        val replay = buffered.toList()
-        buffered.clear()
-        bufferedSamples = 0
-        return replay
+    fun acceptDetection(code: String, probability: Float) {
+        if (language != null) return
+        untilCheck = 16000
+        val result = Language.fromCode(code) ?: return
+        if (probability !in .10f..1f) return
+        if (probability >= .70f || candidate != null) language = result
+        candidate = result
     }
 
     fun finish(): List<ShortArray> {
-        if (language == null) return select(if (lastProbability >= 0.10f) lastCandidate ?: Language.ENGLISH else Language.ENGLISH)
-        return emptyList()
+        if (language == null) language = candidate ?: fallback
+        val replay = buffered.toList()
+        buffered.clear()
+        samples = 0
+        return replay
     }
 
     fun cancel() {
         buffered.forEach { it.fill(0) }
         buffered.clear()
-        bufferedSamples = 0
-        language = null
-        checkIndex = 0
-        lastCandidate = null
-        lastProbability = 0f
+        samples = 0
     }
 }
