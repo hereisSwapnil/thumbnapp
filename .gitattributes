@@ -1,3 +1,6 @@
 # Design playgrounds are HTML mockups, not app source.
+*.html linguist-documentation
+*.html linguist-detectable=false
 Thumbnapp.html linguist-documentation
 prototype/** linguist-documentation
+prototype/** linguist-vendored
