@@ -5,10 +5,12 @@
 
   **Keep your keyboard. Retire your thumbs.**
 
-  Offline English dictation for Android. Tap Kip above the keyboard you already use, speak, then send only when you choose.
+  Fully local, private English dictation for Android. A Wispr Flow alternative that stays on your phone. Tap Kip above the keyboard you already use, speak, then send only when you choose.
 
   [Download the APK](https://github.com/hereisSwapnil/thumbnapp/releases/latest)
 </div>
+
+![Thumbnapp — private offline dictation for Android](docs/media/social-preview.png)
 
 | Welcome | Home |
 | :---: | :---: |
@@ -25,7 +27,7 @@ Speech stays on the phone. There is no account, no cloud fallback, and no transc
 
 ## Get the app
 
-Download **Thumbnapp 1.0.1** from the [latest GitHub release](https://github.com/hereisSwapnil/thumbnapp/releases/latest).
+Download **Thumbnapp 1.0.1** from the [latest GitHub release](https://github.com/hereisSwapnil/thumbnapp/releases/latest). Share that release-page link for a rich social preview; a direct `.apk` file URL is only a binary download and cannot carry its own preview image.
 
 The release APK is the signed install file for a 64-bit ARM phone. An Android App Bundle is included for store packaging.
 
