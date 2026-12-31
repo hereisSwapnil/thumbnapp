@@ -16,7 +16,8 @@ internal class TinyAsr(private val assets: AssetManager) : AutoCloseable {
     private external fun feed(session: Long, samples: ShortArray?): ByteArray?
     private external fun close(session: Long)
 
-    private val models = mutableMapOf<String, Long>()
+    private var modelHandle = 0L
+    private var modelLanguage: Language? = null
     private var lid = 0L
     private var verifiedParaAvailable = false
     init {
@@ -46,9 +47,13 @@ internal class TinyAsr(private val assets: AssetManager) : AutoCloseable {
     }
 
     private fun model(language: Language): Long {
-        return models.getOrPut(language.code) {
-            load(assets, language.model, language == Language.ENGLISH && verifiedParaAvailable).also { check(it != 0L) }
+        if (modelLanguage != language) {
+            if (modelHandle != 0L) unload(modelHandle)
+            modelHandle = load(assets, language.model, language == Language.ENGLISH && verifiedParaAvailable)
+                .also { check(it != 0L) }
+            modelLanguage = language
         }
+        return modelHandle
     }
 
     internal fun detect(audio: ShortArray): Pair<String, Float>? {
@@ -97,8 +102,9 @@ internal class TinyAsr(private val assets: AssetManager) : AutoCloseable {
     }
 
     override fun close() {
-        models.values.forEach { unload(it) }
-        models.clear()
+        if (modelHandle != 0L) unload(modelHandle)
+        modelHandle = 0
+        modelLanguage = null
         if (lid != 0L) unloadLid(lid)
         lid = 0
     }
