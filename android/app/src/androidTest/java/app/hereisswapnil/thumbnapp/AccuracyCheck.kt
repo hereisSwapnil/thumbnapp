@@ -192,3 +192,87 @@ private fun score(engine: TinyAsr, assets: AssetManager, results: Bundle, cases:
     // Missing challenging clips count as deletions. Still finish the other condition.
     if (label == "accuracy") check(firstOutput.size == cases.size) { "Missing recognition output for a synthetic clip" }
 }
+
+/** Same paced clips across the beam × initial refresh matrix. No microphone or user content. */
+internal fun checkTuning(engine: TinyAsr, assets: AssetManager, speech: List<ShortArray>, results: Bundle) {
+    val cases = assets.open("accuracy.tsv").bufferedReader().use { it.readLines() }
+    check(cases.isNotEmpty())
+    for (beam in 1..2) for (accelerated in listOf(false, true)) {
+        val tag = "beam${beam}_${if (accelerated) "fast" else "stock"}"
+        val previews = mutableListOf<Long>()
+        val commits = mutableListOf<Long>()
+        val flushes = mutableListOf<Long>()
+        var errors = 0
+        var exact = 0
+        var total = 0
+        for (line in cases) {
+            val (voice, _, phrase) = line.split('\t')
+            val ids = if (voice == "Aman") listOf(voice, "fast-$voice") else listOf(voice)
+            for (id in ids) {
+                val pcm = ByteBuffer.wrap(assets.open("accuracy-$id.pcm").use { it.readBytes() })
+                    .order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                val transcript = WebTranscript()
+                val text = StringBuilder()
+                var preview = false
+                engine.Stream(beam = beam, accelerated = accelerated).use { stream ->
+                    val start = SystemClock.elapsedRealtime()
+                    fun consume(samples: ShortArray?) {
+                        val update = transcript.consume(stream.pushBatch(samples))
+                        val elapsed = SystemClock.elapsedRealtime() - start
+                        check(update.replacement == null)
+                        if (!preview && (update.open.isNotBlank() || update.tail.isNotBlank())) {
+                            previews.add(elapsed)
+                            preview = true
+                        }
+                        for (span in update.commits) {
+                            if (text.isEmpty()) commits.add(elapsed)
+                            else if (!span.join) text.append(' ')
+                            text.append(span.text)
+                        }
+                    }
+                    while (pcm.hasRemaining()) {
+                        val frame = ShortArray(minOf(320, pcm.remaining())).also { pcm.get(it) }
+                        val due = start + (pcm.position() + 15L) / 16L
+                        SystemClock.sleep((due - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+                        consume(frame)
+                    }
+                    val stop = SystemClock.elapsedRealtime()
+                    consume(null)
+                    flushes.add(SystemClock.elapsedRealtime() - stop)
+                }
+                val draft = text.toString()
+                if (id == "fast-Aman") results.putBoolean("${tag}_greeting", tokens(draft).take(3) == listOf("thanks", "for", "calling"))
+                if (draft == phrase) exact++
+                errors += wordErrors(tokens(phrase), tokens(draft))
+                total++
+            }
+        }
+        results.putString(tag, "exact=$exact/$total wordErrors=$errors firstPreviewMs=$previews firstCommitMs=$commits flushMs=$flushes")
+        check(commits.size == total) { "$tag failed to commit one or more clips" }
+    }
+    // On the same model, check that a long Practice session cannot enable
+    // replacement or transcript retention for a subsequent third-party session.
+    for (paragraphs in listOf(true, false)) {
+        var replacements = 0
+        val committed = mutableListOf<String>()
+        engine.Stream(paragraphs = paragraphs).use { stream ->
+            fun consume(frame: ShortArray?) {
+                val batch = stream.pushBatch(frame)
+                for (event in batch.events) when (event) {
+                    is SpeechEvent.Commit -> committed.addAll(event.words.map { it.text })
+                    is SpeechEvent.Replace -> {
+                        check(batch.final && paragraphs)
+                        check(event.words.map { it.text }.filterNot { it.isBlank() } == committed)
+                        replacements++
+                    }
+                    else -> Unit
+                }
+            }
+            repeat(5) { speech.forEach(::consume) }
+            consume(null)
+        }
+        check(committed.sumOf { it.length } >= 300)
+        check(replacements == if (paragraphs) 1 else 0)
+    }
+    results.putBoolean("paragraphIsolation", true)
+}

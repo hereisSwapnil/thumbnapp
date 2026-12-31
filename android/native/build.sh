@@ -9,22 +9,11 @@ case "$(uname -s)" in
   *) echo 'Use macOS or Linux' >&2; exit 1 ;;
 esac
 bin="$ndk/toolchains/llvm/prebuilt/$host/bin"
-# Keep verified upstream files untouched. Only the first 1.6 s uses
-# 160 ms refreshes, still subject to the runtime's load and onset guards.
+# Apply Android session controls only to the copy. Fail on upstream changes.
 mkdir -p out/runtime
 cp upstream/Cargo.toml out/runtime/
 cp -R upstream/src out/runtime/
-python3 - <<'PATCH'
-from pathlib import Path
-p = Path("out/runtime/src/session.rs")
-source = p.read_text()
-old = "let refresh = if self.opt.low_cpu { REFRESH * 2 } else { REFRESH };"
-assert source.count(old) == 1
-p.write_text(source.replace(old, """// Modified by Thumbnapp for quicker initial updates.
-        let refresh = if self.opt.low_cpu { REFRESH * 2 }
-            else if self.pos <= SR * 8 / 5 { REFRESH / 2 }
-            else { REFRESH };"""))
-PATCH
+(cd out/runtime && patch -f -F 0 -p1 < ../../runtime.patch)
 cargo build --manifest-path out/runtime/Cargo.toml --release --offline --features c-api --target aarch64-linux-android --lib
 mkdir -p out/jni/arm64-v8a
 "$bin/aarch64-linux-android33-clang" -O2 -shared -fPIC -Iupstream/include bridge.c \

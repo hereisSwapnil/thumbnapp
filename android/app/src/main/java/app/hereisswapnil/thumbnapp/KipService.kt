@@ -32,7 +32,14 @@ class KipService : AccessibilityService() {
     private var sequence = 0L
     private var written = false
     private var sentenceMode = true
-    private val sentenceBuffer = SentenceBuffer()
+    private val transcript = WebTranscript()
+    private val preview by lazy { LivePreview(this) }
+    private var showPreview = false
+    private var inPractice = false
+    private var openWords = ""
+    private var liveTail = ""
+    private var practiceStart = 0
+    private var practiceText: StringBuilder? = null
     private var probe: MicProbe? = null
     private var eligible = false
     private var composing = false
@@ -162,7 +169,9 @@ class KipService : AccessibilityService() {
     private fun cancel() {
         stream?.cancel()
         stream = null
-        sentenceBuffer.clear()
+        transcript.reset()
+        clearPreview()
+        practiceText = null
         session.cancel()
         editor.detach()
         probe?.stop()
@@ -245,18 +254,38 @@ class KipService : AccessibilityService() {
             Toast.makeText(this, "Check mic and notification access in Thumbnapp", Toast.LENGTH_SHORT).show()
             return
         }
-        if (!editor.attach()) {
+        sentenceMode = apps.getBoolean("sentences", true)
+        showPreview = sentenceMode && apps.getBoolean("preview", true)
+        inPractice = targetField?.packageName == packageName &&
+            targetField?.privateImeOptions == "thumbnapp.practice"
+        if (inPractice) AppState.practiceTappedAt = tappedAt
+        if (!editor.attach(verified = sentenceMode, inPractice = inPractice)) {
             Toast.makeText(this, "Unable to verify this draft", Toast.LENGTH_SHORT).show()
             return
         }
         token = session.start() ?: return cancel()
         sequence = 0
         written = false
-        sentenceMode = apps.getBoolean("sentences", true)
-        sentenceBuffer.clear()
-        val input = engine.Input({ delta, final, sentenceFinal -> accept(delta, final, sentenceFinal) }, apps.getString("vocabulary", "").orEmpty()) {
-            cancel()
-            Toast.makeText(this, "Recognition interrupted", Toast.LENGTH_SHORT).show()
+        val recording = token
+        transcript.reset()
+        if (inPractice && sentenceMode) {
+            practiceStart = editor.snapshot()?.start ?: return cancel()
+            practiceText = StringBuilder()
+        }
+        val input = engine.Input(
+            { delta, final ->
+                if (token == recording && session.active) write(editor.format(delta, final), final)
+            },
+            apps.getString("vocabulary", "").orEmpty(),
+            onBatch = if (sentenceMode) { batch ->
+                if (token == recording && session.active) acceptBatch(batch)
+            } else null,
+            paragraphs = inPractice && sentenceMode
+        ) {
+            if (token == recording && session.active) {
+                cancel()
+                Toast.makeText(this, "Recognition interrupted", Toast.LENGTH_SHORT).show()
+            }
         }
         stream = input
         mic.start(input)
@@ -270,43 +299,70 @@ class KipService : AccessibilityService() {
         }
     }
 
-    private fun accept(delta: String, final: Boolean, sentenceFinal: Boolean) {
-        if (!session.active || keyboardTop() == null) return cancel()
-        if (sentenceMode) {
-            val sentences = sentenceBuffer.append(delta, final, sentenceFinal)
-            if (sentences.isEmpty() && !final) return
-            if (sentences.isEmpty()) {
-                acceptText("", true)
-            } else {
-                sentences.forEachIndexed { index, sentence ->
-                    acceptText(sentence, final && index == sentences.lastIndex)
-                }
-            }
-            return
-        }
-        acceptText(delta, final)
+    private fun clearPreview() {
+        openWords = ""
+        liveTail = ""
+        if (inPractice) AppState.practicePreview?.invoke("", "")
+        preview.hide()
     }
 
-    private fun acceptText(delta: String, final: Boolean) {
-        if (!session.active || keyboardTop() == null) return cancel()
-        val text = editor.format(delta, final)
-        val before = editor.snapshot()
-        session.accept(token, sequence++, text, final)
-        if (text.isNotEmpty() && editor.snapshot() != before &&
-            inputMethod?.currentInputEditorInfo?.packageName == packageName) {
-            AppState.practiceCommitted?.invoke(android.os.SystemClock.elapsedRealtime() - tappedAt)
+    private fun acceptBatch(batch: SpeechBatch) {
+        val top = keyboardTop() ?: return cancel()
+        val update = transcript.consume(batch)
+        if (update.commits.isNotEmpty() || update.final) {
+            val text = editor.confirmed(update.commits, update.final) ?: return cancel()
+            write(text, update.final, update.replacement)
         }
-        if (!session.active) {
-            if (!final || !editor.unchanged()) {
-                Toast.makeText(this, "Draft changed. Dictation stopped.", Toast.LENGTH_SHORT).show()
-            } else if (!written && text.isEmpty() && AppState.practiceState == null) {
-                Toast.makeText(this, "No speech detected", Toast.LENGTH_SHORT).show()
+        if (!session.active || !showPreview) return
+        openWords = update.open
+        liveTail = update.tail
+        if (inPractice) AppState.practicePreview?.invoke(openWords, liveTail)
+        else render(top)
+    }
+
+    private fun write(text: String, final: Boolean, replacement: String? = null) {
+        val chunks = verifiedChunks(text) ?: return draftChanged()
+        for ((index, chunk) in chunks.withIndex()) {
+            if (!session.active || keyboardTop() == null) return cancel()
+            val last = final && index == chunks.lastIndex
+            val before = editor.snapshot() ?: return cancel()
+            session.accept(token, sequence++, chunk, last)
+            val changed = editor.snapshot() != before
+            if ((!last && !session.active) || (chunk.isNotBlank() && !changed)) return draftChanged()
+            if (changed) {
+                written = true
+                if (inPractice) {
+                    AppState.practiceCommitted?.invoke(android.os.SystemClock.elapsedRealtime() - tappedAt)
+                    practiceText?.let {
+                        if (it.length + chunk.length <= 16384) it.append(chunk) else practiceText = null
+                    }
+                }
             }
-            cancel()
-        } else if (text.isNotEmpty()) written = true
+        }
+        if (!final) return
+        if (!editor.unchanged()) return draftChanged()
+        if (!written && !inPractice) {
+            Toast.makeText(this, "No speech detected", Toast.LENGTH_SHORT).show()
+        }
+        // The only revisable range belongs to Practice. The activity independently
+        // validates focus, composition, contents, cursor and whitespace-only changes.
+        val original = if (replacement != null) practiceText?.toString() else null
+        val start = practiceStart
+        cancel()
+        if (!original.isNullOrBlank() && replacement != null) {
+            val formatted = original.takeWhile { it.isWhitespace() } + replacement.trim() +
+                original.takeLastWhile { it.isWhitespace() }
+            AppState.practiceParagraphs?.invoke(start, original, formatted)
+        }
+    }
+
+    private fun draftChanged() {
+        Toast.makeText(this, "Draft changed. Dictation stopped.", Toast.LENGTH_SHORT).show()
+        cancel()
     }
 
     private fun hide() {
+        clearPreview()
         overlay?.let { wm.removeViewImmediate(it) }
         overlay = null
         AppState.practiceState?.invoke(null)
@@ -338,6 +394,10 @@ class KipService : AccessibilityService() {
                 if (!view.moving) params.x = x
                 wm.updateViewLayout(view, params)
             }
+            if (!inPractice && showPreview && !view.moving && !compact &&
+                (openWords.isNotEmpty() || liveTail.isNotEmpty())) {
+                preview.show(openWords, liveTail, dock, params)
+            } else preview.hide()
             return
         }
         val params = WindowManager.LayoutParams(size, size,
@@ -401,6 +461,7 @@ class KipService : AccessibilityService() {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     snap.cancel()
+                    preview.hide()
                     held = true
                     origin = params.x
                     down = e.rawX

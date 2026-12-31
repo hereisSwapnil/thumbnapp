@@ -1,5 +1,13 @@
 # Test and verification plan
 
+## Web-style confirmed insertion · 31 December 2026
+
+The debug APK and instrumentation APK built successfully. All 28 JVM tests passed. Lint reported 0 errors and 9 warnings. The [host comparison](web-replay.md) matched all 263 batches across 28 synthetic traces on the repeat run. This compares rendering of identical events, not acoustic accuracy across platforms.
+
+A paced test on the Samsung SM-A356E (API 37) used the six normal synthetic voices plus fast Aman, with vocabulary disabled. The four configurations each reproduced 3 of 7 references exactly and had three word errors. All dropped “Thanks for calling” in the fast clip. The early insertion option remains available. Median first nonempty previews were 359 ms for stock beam 1, 320 ms for accelerated beam 1, 691 ms for stock beam 2 and 497 ms for accelerated beam 2. Choose accelerated beam 1 in confirmed mode with no hints. Keep beam 2 for vocabulary and early writes. These timings start at PCM replay, exclude mic startup, and are not display frame measurements.
+
+The Android 13 arm64 emulator and Samsung both passed the TinyPar isolation check. After a long Practice stream with a replacement, a second stream using the same model with paragraphs disabled returned only ordinary speech events. The first Samsung worker run at beam 2 gave 572 ms to preview, 1,744 ms to verified insertion and 223 ms from Stop to completion, with 403 confirmed characters and two line breaks. The final beam 1 debug build (APK SHA-256 8269f0ad09910e1e88a88156bdf333106ee65a59bf6c0c20a08a173c60eb309f) passed the repeat on the Samsung with 550 ms to preview, 1,746 ms to first verified insertion and 221 ms from Stop through reflow. The check validated 415 confirmed characters, two line breaks and preservation of surrounding text. The fixture used an isolated EditText and synthetic audio. Actual microphone comparisons, live keyboard placement and third-party drafts remain field checks.
+
 ## TinyASR adaptive streaming • Samsung SM-A356E, Android 17
 
 The 1.0-dev debug build runs alongside the release. Run the README compare mode after generating the accuracy fixtures. Each triple reports the old release policy, adaptive policy and native commits alone, all reconstructed from the same events. Vocabulary pairs report adaptive and native results. Exact matches include casing and punctuation. Synthetic samples are small and results vary with scheduling.

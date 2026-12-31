@@ -53,10 +53,17 @@ internal class ConnectionEditor(
     private var unverifiedPos = 0
     private var unverifiedBefore = ""
     private var firstChunk = true
-    fun attach(): Boolean {
-        if (connection() == null) return false
+    private var practice: android.widget.EditText? = null
+    fun attach(verified: Boolean, inPractice: Boolean): Boolean {
+        detach()
+        if (inPractice) practice = AppState.practiceField?.invoke() ?: return false
+        else if (connection() == null) return false
         firstChunk = true
         expected = read()
+        if (expected == null && (verified || inPractice)) {
+            detach()
+            return false
+        }
         unverified = expected == null
         unverifiedPos = 0
         unverifiedBefore = ""
@@ -66,7 +73,13 @@ internal class ConnectionEditor(
     fun format(delta: String, final: Boolean): String = expected?.let {
         formatSpeech(it.before, it.after, delta, firstChunk, final)
     } ?: if (unverified) formatSpeech(unverifiedBefore, "", delta, firstChunk, final) else ""
+    private val edges = ConfirmedEdges()
+    fun confirmed(spans: List<SpeechSpan>, final: Boolean): String? = expected?.let {
+        edges.format(it.before, it.after, spans, firstChunk, final)
+    }
     fun detach() {
+        edges.clear()
+        practice = null
         expected = null
         unverified = false
         unverifiedPos = 0
@@ -74,6 +87,13 @@ internal class ConnectionEditor(
     }
 
     private fun read(): DraftWindow? {
+        // Practice runs on the service's main thread. Avoid a synchronous IPC
+        // round trip back to that same thread and verify the owned field directly.
+        practice?.let { field ->
+            if (AppState.practiceField?.invoke() !== field ||
+                android.view.inputmethod.BaseInputConnection.getComposingSpanStart(field.text) >= 0) return null
+            return DraftWindow.from(0, field.text, field.selectionStart, field.selectionEnd)
+        }
         val value = connection()?.getSurroundingText(DraftWindow.CONTEXT, DraftWindow.CONTEXT, 0)
             ?: return null
         return DraftWindow.from(value.offset, value.text, value.selectionStart, value.selectionEnd)
@@ -87,8 +107,8 @@ internal class ConnectionEditor(
 
     override fun replaceIfCurrent(expected: Target, text: String): Target? {
         if (snapshot() != expected) return null
-        val connection = connection() ?: return null
         if (unverified) {
+            val connection = connection() ?: return null
             connection.commitText(text, 1, null)
             unverifiedPos += text.length
             unverifiedBefore = (unverifiedBefore + text).takeLast(DraftWindow.CONTEXT)
@@ -99,7 +119,15 @@ internal class ConnectionEditor(
         val before = this.expected ?: return null
         if (read() != before) return null
         val after = before.replacing(text) ?: return null
-        connection.commitText(text, 1, null)
+        val field = practice
+        if (field != null) {
+            field.text.replace(before.start, before.end, text)
+            if (field.length() < after.start) return null
+            field.setSelection(after.start)
+        } else {
+            val connection = connection() ?: return null
+            connection.commitText(text, 1, null)
+        }
         // The call returns void. Only a matching readback permits another chunk.
         if (read() != after) return null
         this.expected = after

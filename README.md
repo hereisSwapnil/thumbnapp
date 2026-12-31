@@ -42,9 +42,11 @@ The app follows the system theme. To regenerate the Android illustrations from t
 
 The debug app is labeled **Thumbnapp Test** and uses separate permissions and preferences. Open Settings → Personal vocabulary to add uncommon names, one per line. Save to apply hints on the next recording, or clear the list and save to remove them. Hints can influence similar-sounding words. Review the draft before sending.
 
-TinyASR runs with beam width two. During dictation the app compares full-context updates and uses the end-of-turn signal to hold uncertain words during a thinking pause. Stop flushes the remaining speech. Words already inserted are never rewritten. No additional weights, network access or automatic vocabulary collection are required.
+**Insert confirmed text** and **Show live preview** are on by default. Watch the current phrase change in Practice or beside Kip. The lighter words are the newest guesses. Only TinyASR’s confirmed words enter the draft. Some fields cannot provide the readback this mode requires. Turning off preview keeps confirmed insertion. Turning off confirmed insertion restores early writes, which may miss corrections.
 
-Settings includes **Insert complete sentences**. When enabled, TinyASR continues decoding live while Thumbnapp holds the current sentence and inserts it after punctuation is stable. Stop flushes the unfinished sentence once. Disable the setting to restore immediate stable-chunk insertion.
+Practice can add line and paragraph breaks to longer recordings on Stop using bundled TinyPar. External editors keep earlier writes intact. On supported devices, **Raw microphone** requests unprocessed input for comparison. The standard microphone is the default.
+
+See the [implementation and comparison](docs/tinyasr-web-parity.md) and [replay instructions](docs/web-replay.md).
 
 ### Phone-only recognition check
 
@@ -60,6 +62,10 @@ adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell am instrument -w app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
 # With Home already set up and the phone unlocked, check the wide layout in landscape
 adb shell am instrument -w -e wide true app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
+# Confirmed worker, verified Practice writes and paragraph formatting
+adb shell am instrument -w -e parity true app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
+# Beam 1 and 2, stock and accelerated refresh, paragraph isolation
+adb shell am instrument -w -e tuning true app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
 # Compare generated English speech at six speaking rates
 adb shell am instrument -w -e accuracy true app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
 # Compare beam widths, streaming policies and personal vocabulary

@@ -1,0 +1,71 @@
+--- a/src/ffi.rs
++++ b/src/ffi.rs
+@@ -436,6 +436,16 @@
+     }
+ }
+-
++
++/// Thumbnapp extension. Called before the first push, never mutates the shared models.
++/// Safety: s is null or a fresh, exclusively held tinyasr_session_new handle.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn kip_session_configure(s: *mut CSession, paragraphs: i32, accelerated: i32) {
++    if let Some(session) = unsafe { s.as_mut() } {
++        session.s.para_remaining = if paragraphs != 0 && session.m.para.is_some() { 8192 } else { 0 };
++        session.s.accelerated = accelerated != 0;
++    }
++}
++
+ /// Feed n samples (16 kHz); returns the events (JSON array).
+ #[unsafe(no_mangle)]
+ pub unsafe extern "C" fn tinyasr_session_push(s: *mut CSession, pcm: *const f32, n: usize) -> *const c_char {
+--- a/src/session.rs
++++ b/src/session.rs
+@@ -86,6 +86,9 @@
+     open_ends: Vec<(f64, String)>, // sentence ends the last re-decode wrote (end s, word)
+     prev_ends: Vec<(f64, String)>, // and the one before it
+     last_frozen: Vec<(f64, String)>, // last few frozen words (end s, norm) to dedup late stream tail after freeze
++    // Thumbnapp: per-session opt-in, bounded to avoid retaining an unlimited transcript.
++    pub(crate) para_remaining: usize,
++    pub(crate) accelerated: bool,
+     committed: Vec<Vec<Word>>, // kept only when tinypar is set, to format with full context at finish()
+     ctx_graph: Option<crate::context::ContextGraph>, // context biasing for full-context re-decodes
+ }
+@@ -138,6 +141,8 @@
+             open_ends: Vec::new(),
+             prev_ends: Vec::new(),
+             last_frozen: Vec::new(),
++            para_remaining: 0,
++            accelerated: false,
+             committed: Vec::new(),
+             ctx_graph: None,
+         })
+@@ -424,8 +429,16 @@
+         if let Some(w) = words.last() {
+             self.last_end = w.end as f64;
+         }
+-        if self.m.para.is_some() {
+-            self.committed.push(words.clone());
++        if self.para_remaining > 0 {
++            let bytes: usize = words.iter().map(|w| w.text.len().max(1)).sum();
++            if bytes < self.para_remaining {
++                self.para_remaining -= bytes;
++                self.committed.push(words.clone());
++            } else {
++                // A replacement must cover this whole recording or none of it.
++                self.para_remaining = 0;
++                self.committed.clear();
++            }
+         }
+         self.ev.push(Event::Commit(words));
+         self.ended = is_end(&self.open[n - 1].w, &self.m.asr.langs[self.lang]);
+@@ -607,7 +620,9 @@
+             self.full_dirty = true; // the stream heard something even if the VAD did not say so
+         }
+         // at most ~1/3 of real time on re-decodes (1/4 in low_cpu): the next one waits for 2x (3x) the audio the last one took
+-        let refresh = if self.opt.low_cpu { REFRESH * 2 } else { REFRESH };
++        let refresh = if self.opt.low_cpu { REFRESH * 2 }
++            else if self.accelerated && self.pos <= SR * 8 / 5 { REFRESH / 2 }
++            else { REFRESH };
+         // not on the first moments of a sound: the model guesses whole words from 40 ms of it
+         let onset = voiced && self.vf.iter().rev().take(ONSET).any(|v| !v);
+         if self.full_dirty

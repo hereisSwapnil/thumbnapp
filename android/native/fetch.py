@@ -26,6 +26,8 @@ def fetch(job):
 jobs = [(f'https://huggingface.co/TelegramMessenger/TinyASR/resolve/{pack}/models/{name}',Path('cache')/name,sha) for name,sha in [
     ('en-ru-uk.tzf.gz','5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53'),
     ('silero_vad.onnx.gz','4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13')]]
+jobs.append((f'https://raw.githubusercontent.com/dkaraush/tinyasr/{revision}/models/tinypar.tpar.gz',
+             Path('cache/tinypar.tpar.gz'), 'e8b35212b43fd673de7fd86ced813fe44a2b126132a52b1c394d227e04917f4c'))
 for line in Path('sources.txt').read_text().splitlines():
     sha,name=line.split()
     jobs.append((f'https://raw.githubusercontent.com/dkaraush/tinyasr/{revision}/{name}',Path('upstream')/name,sha))

@@ -117,23 +117,4 @@ class DictationTest {
             }
         }
     }
-
-    @Test fun sentenceBufferReleasesBoundariesAndFlushesTail() {
-        val buffer = SentenceBuffer()
-        assertEquals(emptyList<String>(), buffer.append("Hey,"))
-        assertEquals(emptyList<String>(), buffer.append("what's"))
-        assertEquals(listOf("Hey, what's up?"), buffer.append("up?", sentenceFinal = true))
-        assertEquals(listOf("Unfinished thought"), buffer.append("unfinished thought", final = true))
-    }
-
-    @Test fun sentenceBufferKeepsEllipsisPending() {
-        val buffer = SentenceBuffer()
-        assertEquals(emptyList<String>(), buffer.append("I was thinking..."))
-        assertEquals(listOf("I was thinking... Maybe tomorrow."), buffer.append(" Maybe tomorrow.", sentenceFinal = true))
-    }
-
-    @Test fun sentenceBufferDoesNotSplitAbbreviationsOrDecimals() {
-        val buffer = SentenceBuffer()
-        assertEquals(listOf("Dr. Rao has 3.14 points. Next."), buffer.append("Dr. Rao has 3.14 points. Next.", sentenceFinal = true))
-    }
 }

@@ -99,14 +99,15 @@ class RecognitionCheck : Instrumentation() {
         check(render(listOf(""), "one", "two") == "onetwo")
     }
 
-    private fun checkSentenceBuffer(results: Bundle) {
-        val buffer = SentenceBuffer()
-        check(buffer.append("Hello").isEmpty())
-        check(buffer.append(". Next question?", sentenceFinal = true) == listOf("Hello. Next question?"))
-        check(buffer.append("unfinished thought", final = true) == listOf("Unfinished thought"))
-        val guarded = SentenceBuffer()
-        check(guarded.append("Dr. Rao has 3.14 points. Next.", sentenceFinal = true) == listOf("Dr. Rao has 3.14 points. Next."))
-        results.putBoolean("sentenceBuffer", true)
+    private fun checkConfirmed(results: Bundle) {
+        val events = JSONArray("""[
+            {"type":"partial","open":[{"text":"Hi","start":0,"end":0.3}],"tail":[]},
+            {"type":"commit","words":[{"text":"Hello.","start":0,"end":0.3}]},
+            {"type":"partial","open":[],"tail":[{"text":"Next","start":0.4,"end":0.6}]}
+        ]""")
+        val update = WebTranscript().consume(SpeechBatch(events.speechEvents()))
+        check(update.commits.single().text == "Hello." && update.open.isEmpty() && update.tail == "Next")
+        results.putBoolean("confirmed", true)
     }
 
     private var wide = false
@@ -116,6 +117,8 @@ class RecognitionCheck : Instrumentation() {
     private var sustained = false
     private var extended = false
     private var compare = false
+    private var tuning = false
+    private var parity = false
     override fun onCreate(arguments: Bundle?) {
         wide = arguments?.getString("wide") == "true"
         challenging = arguments?.getString("challenging") == "true"
@@ -124,6 +127,8 @@ class RecognitionCheck : Instrumentation() {
         sustained = arguments?.getString("sustained") == "true"
         extended = arguments?.getString("extended") == "true"
         compare = arguments?.getString("compare") == "true"
+        tuning = arguments?.getString("tuning") == "true"
+        parity = arguments?.getString("parity") == "true"
         start()
     }
     override fun onStart() {
@@ -174,10 +179,15 @@ class RecognitionCheck : Instrumentation() {
             results.putBoolean("revisions", true)
             checkFormatting()
             results.putBoolean("formatting", true)
-            checkSentenceBuffer(results)
+            checkConfirmed(results)
             val buffer = ByteBuffer.wrap(context.assets.open("phrase.pcm").use { it.readBytes() })
                 .order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
             val speech = List(buffer.remaining() / 320) { ShortArray(320).also { buffer.get(it) } }
+            if (parity) {
+                checkParity(targetContext.assets, speech, results)
+                finish(Activity.RESULT_OK, results)
+                return
+            }
             if (endurance) {
                 val power = targetContext.getSystemService(android.os.PowerManager::class.java)
                 checkSustained(targetContext.assets, speech, results, 99) { seconds ->
@@ -194,6 +204,10 @@ class RecognitionCheck : Instrumentation() {
             val before = elapsedRealtime()
             TinyAsr(targetContext.assets).use { engine ->
                 results.putLong("loadMs", elapsedRealtime() - before)
+                if (tuning) {
+                    checkTuning(engine, context.assets, speech, results)
+                    return@use
+                }
                 if (compare) {
                     compareDecoders(engine, context.assets, results)
                     return@use

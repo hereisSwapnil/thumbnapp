@@ -6,16 +6,17 @@ import java.security.MessageDigest
 
 /** All native operations for one instance run on a single worker thread. */
 class TinyAsr(assets: AssetManager) : AutoCloseable {
-    private external fun load(assets: AssetManager): Long
+    private external fun load(assets: AssetManager, verifiedPara: Boolean): Long
     private external fun unload(model: Long)
-    private external fun open(model: Long, beam: Int, context: ByteArray?, bias: Float): Long
+    private external fun open(model: Long, beam: Int, context: ByteArray?, bias: Float,
+                              paragraphs: Boolean, accelerated: Boolean): Long
     private external fun feed(session: Long, samples: ShortArray?): ByteArray?
     private external fun close(session: Long)
 
     private var model = 0L
     init {
         System.loadLibrary("kip_asr")
-        fun verify(name: String, digest: String) {
+        fun verified(name: String, digest: String): Boolean {
             val sha = MessageDigest.getInstance("SHA-256")
             assets.open(name).use { input ->
                 val buffer = ByteArray(65536)
@@ -25,47 +26,47 @@ class TinyAsr(assets: AssetManager) : AutoCloseable {
                     sha.update(buffer, 0, count)
                 }
             }
-            check(sha.digest().joinToString("") { "%02x".format(it) } == digest)
+            return sha.digest().joinToString("") { "%02x".format(it) } == digest
         }
-        verify("en-ru-uk.tzf", "78ab8bfdf294829dcc804ec9403283bb9ce4e69483ea59812c49ea5934b7ee69")
-        verify("silero_vad.onnx", "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31")
-        model = load(assets)
+        check(verified("en-ru-uk.tzf", "78ab8bfdf294829dcc804ec9403283bb9ce4e69483ea59812c49ea5934b7ee69"))
+        check(verified("silero_vad.onnx", "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31"))
+        val verifiedPara = try {
+            verified("tinypar.tpar", "0a1d94dd4580a67ba3a38946ff66681e2640bf02e411604410a12b6103896ac9")
+        } catch (_: java.io.IOException) { false }
+        model = load(assets, verifiedPara)
         check(model != 0L)
     }
-
-    data class Output(val text: String, val final: Boolean, val sentenceFinal: Boolean)
 
     inner class Stream(
         beam: Int = 2,
         vocabulary: String = "",
         bias: Float = 3f,
+        paragraphs: Boolean = false,
+        accelerated: Boolean = true,
         private val observe: ((JSONArray) -> Unit)? = null
     ) : AutoCloseable {
         init { require(beam in 1..6 && vocabulary.length <= 1024 && '\u0000' !in vocabulary) }
-        private var handle = open(model, beam, vocabulary.takeIf { it.isNotBlank() }?.encodeToByteArray(), bias)
+        private var handle = open(model, beam, vocabulary.takeIf { it.isNotBlank() }?.encodeToByteArray(),
+            bias, paragraphs, accelerated)
             .also { check(it != 0L) }
         private var finished = false
 
         private val transcript = StreamingTranscript()
 
         fun push(samples: ShortArray?): String {
-            return pushDetailed(samples).text
+            return transcript.consume(pushBatch(samples).events)
         }
 
-        fun pushDetailed(samples: ShortArray?): Output {
+        internal fun pushBatch(samples: ShortArray?): SpeechBatch {
             check(handle != 0L && !finished)
             finished = samples == null
             val bytes = checkNotNull(feed(handle, samples))
             if (bytes.size == 2 && bytes[0].toInt() == 91 && bytes[1].toInt() == 93) {
-                return Output("", samples == null, false)
+                return SpeechBatch(emptyList(), finished)
             }
             val events = JSONArray(bytes.decodeToString())
             observe?.invoke(events)
-            var sentenceFinal = false
-            for (i in 0 until events.length()) {
-                if (events.getJSONObject(i).getString("type") == "commit") sentenceFinal = true
-            }
-            return Output(transcript.consume(events), samples == null, sentenceFinal)
+            return SpeechBatch(events.speechEvents(), finished)
         }
 
         override fun close() {
@@ -80,32 +81,42 @@ class TinyAsr(assets: AssetManager) : AutoCloseable {
     }
 }
 
-/** Tracks the portion of the unfinished region already sent to the editor. */
+private fun JSONArray.words() = List(length()) { i ->
+    val w = getJSONObject(i)
+    SpeechWord(w.getString("text"), w.optBoolean("join"), w.getDouble("start"), w.getDouble("end"))
+}
+
+internal fun JSONArray.speechEvents() = List(length()) { i ->
+    val event = getJSONObject(i)
+    when (event.getString("type")) {
+        "partial" -> SpeechEvent.Partial(event.getJSONArray("open").words(), event.getJSONArray("tail").words())
+        "commit" -> SpeechEvent.Commit(event.getJSONArray("words").words())
+        "replace" -> SpeechEvent.Replace(event.getJSONArray("words").words())
+        "eou" -> SpeechEvent.EndOfTurn(event.getDouble("at"), event.getDouble("p"))
+        else -> error("Unexpected TinyASR event")
+    }
+}
+
+/** Tracks the portion of the unfinished region already sent to the editor in early-write mode. */
 internal class StreamingTranscript(private val adaptive: Boolean = true) {
     private var pauseAt = Double.NEGATIVE_INFINITY
     private var unfinished = false
-    private data class Word(val text: String, val join: Boolean, val start: Double, val end: Double) {
-        // Punctuation and casing frequently change when a sentence is frozen.
-        val key = text.trim { !it.isLetterOrDigit() }.ifEmpty { text }
-        fun matches(other: Word) = key.equals(other.key, ignoreCase = true)
-    }
 
-    private fun JSONArray.words() = List(length()) { i ->
-        val w = getJSONObject(i)
-        Word(w.getString("text"), w.optBoolean("join"), w.getDouble("start"), w.getDouble("end"))
-    }
+    // Punctuation and casing frequently change when a sentence is frozen.
+    private val SpeechWord.key get() = text.trim { !it.isLetterOrDigit() }.ifEmpty { text }
+    private fun SpeechWord.matches(other: SpeechWord) = key.equals(other.key, ignoreCase = true)
 
-    private var previous = emptyList<Word>()
+    private var previous = emptyList<SpeechWord>()
     private var previousRefined = 0
-    private val issued = mutableListOf<Word>()
+    private val issued = mutableListOf<SpeechWord>()
 
-    private fun advance(words: List<Word>, finalRegion: Boolean, refined: Int = words.size): List<Word> {
+    private fun advance(words: List<SpeechWord>, finalRegion: Boolean, refined: Int = words.size): List<SpeechWord> {
         var skip = 0
         while (skip < minOf(words.size, issued.size) && words[skip].matches(issued[skip])) skip++
 
         // A late mark can still be appended if it belongs to the last word
         // written. Earlier words are never edited. Ignore provisional ellipses.
-        var mark: Word? = null
+        var mark: SpeechWord? = null
         if (skip > 0 && skip == issued.size) {
             val latest = words[skip - 1]
             val old = issued.last()
@@ -174,27 +185,25 @@ internal class StreamingTranscript(private val adaptive: Boolean = true) {
         return if (mark == null) delta else listOf(mark) + delta
     }
 
-    private val Word.midpoint get() = (start + end) / 2
+    private val SpeechWord.midpoint get() = (start + end) / 2
 
-    fun consume(events: JSONArray): String {
+    fun consume(events: JSONArray): String = consume(events.speechEvents())
+
+    fun consume(events: List<SpeechEvent>): String {
         return buildString {
-            for (i in 0 until events.length()) {
-                val event = events.getJSONObject(i)
-                val delta = when (event.getString("type")) {
-                    "eou" -> {
-                        pauseAt = event.getDouble("at")
-                        unfinished = event.getDouble("p") <= 0.5
+            for (event in events) {
+                val delta = when (event) {
+                    is SpeechEvent.EndOfTurn -> {
+                        pauseAt = event.at
+                        unfinished = event.probability <= 0.5
                         continue
                     }
-                    "partial" -> {
-                        val open = event.getJSONArray("open").words()
-                        val words = open + event.getJSONArray("tail").words()
-                        advance(words, false, if (adaptive) open.size else words.size)
+                    is SpeechEvent.Partial -> {
+                        val words = event.open + event.tail
+                        advance(words, false, if (adaptive) event.open.size else words.size)
                     }
-                    "commit" -> {
-                        advance(event.getJSONArray("words").words(), true)
-                    }
-                    else -> error("Unexpected TinyASR event")
+                    is SpeechEvent.Commit -> advance(event.words, true)
+                    is SpeechEvent.Replace -> continue // An early write must never be duplicated.
                 }
                 for (word in delta) {
                     if (!word.join && needsSeparator(this, word.text)) append(' ')

@@ -24,8 +24,12 @@ internal class SpeechWorker(assets: AssetManager) : AutoCloseable {
     }
 
     inner class Input(
-        private val commit: (String, Boolean, Boolean) -> Unit,
+        private val commit: (String, Boolean) -> Unit,
         private val vocabulary: String = "",
+        private val onBatch: ((SpeechBatch) -> Unit)? = null,
+        private val paragraphs: Boolean = false,
+        private val accelerated: Boolean = true,
+        private val beam: Int = if (onBatch != null && vocabulary.isBlank()) 1 else 2,
         private val failure: () -> Unit
     ) {
         // Leave one slot for the final marker even at the 150-frame limit.
@@ -35,11 +39,15 @@ internal class SpeechWorker(assets: AssetManager) : AutoCloseable {
         private var pending: ShortArray? = null
         private var filled = 0
         @Volatile private var cancelled = false
+        private var finishing = false
 
-        init { worker.execute { decode() } }
+        init {
+            require(!paragraphs || onBatch != null)
+            worker.execute { decode() }
+        }
 
         @Synchronized fun offer(samples: ShortArray, count: Int): Boolean {
-            if (cancelled) return false
+            if (cancelled || finishing) return false
             // Nonblocking reads often return less than 20 ms. TinyASR consumes
             // 40 ms internally, so combining these doesn't delay a decode step.
             var offset = 0
@@ -64,7 +72,8 @@ internal class SpeechWorker(assets: AssetManager) : AutoCloseable {
 
         /** Called only after AudioRecord releases and no more frames can arrive. */
         @Synchronized fun finish() {
-            if (cancelled) return
+            if (cancelled || finishing) return
+            finishing = true
             pending?.let {
                 // The final short read must contain no padding or stale samples.
                 frames.add(it.copyOf(filled))
@@ -79,7 +88,9 @@ internal class SpeechWorker(assets: AssetManager) : AutoCloseable {
         }
 
         @Synchronized fun cancel() {
+            if (cancelled) return
             cancelled = true
+            main.removeCallbacksAndMessages(this)
             pending?.fill(0)
             pending = null
             filled = 0
@@ -87,27 +98,43 @@ internal class SpeechWorker(assets: AssetManager) : AutoCloseable {
             frames.offer(end)
         }
 
+        private fun deliver(callback: () -> Unit) {
+            main.postDelayed({ if (!cancelled) callback() }, this, 0L)
+        }
+
+        private fun push(stream: TinyAsr.Stream, samples: ShortArray?) {
+            if (onBatch != null) {
+                val batch = stream.pushBatch(samples)
+                // Empty partials clear the preview. Finish always closes the session,
+                // even if the preceding push already committed the last word.
+                if (batch.final || batch.events.isNotEmpty()) deliver { onBatch(batch) }
+            } else {
+                val text = stream.push(samples)
+                if (samples == null || text.isNotBlank()) deliver { commit(text, samples == null) }
+            }
+        }
+
         private fun decode() {
             if (cancelled) return
             try {
-                checkNotNull(model).Stream(vocabulary = vocabulary).use { stream ->
+                checkNotNull(model).Stream(
+                    beam = beam, vocabulary = vocabulary, paragraphs = paragraphs, accelerated = accelerated
+                ).use { stream ->
                     while (!cancelled) {
                         val frame = frames.take()
                         if (cancelled) { frame.fill(0); return }
                         val final = frame === end
-                        val output = try { stream.pushDetailed(if (final) null else frame) }
-                            finally {
-                                frame.fill(0)
-                                if (frame.size == 320) reusable.offer(frame)
-                            }
-                        if (output.final || output.text.isNotBlank()) main.post {
-                            if (!cancelled) commit(output.text, output.final, output.sentenceFinal)
+                        try {
+                            push(stream, if (final) null else frame)
+                        } finally {
+                            frame.fill(0)
+                            if (frame.size == 320) reusable.offer(frame)
                         }
                         if (final) return
                     }
                 }
             } catch (_: Exception) {
-                main.post { if (!cancelled) failure() }
+                deliver(failure)
             }
         }
     }

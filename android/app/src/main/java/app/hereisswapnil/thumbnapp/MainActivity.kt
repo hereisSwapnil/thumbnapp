@@ -16,7 +16,9 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
+import android.text.TextUtils
 import android.view.*
+import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
 import android.window.OnBackInvokedDispatcher
@@ -260,12 +262,20 @@ class MainActivity : Activity() {
         root.post(reconcile)
     }
     override fun onPause() {
+        if (draft != null) AppState.practicePreview?.invoke("", "")
         root.removeCallbacks(reconcile)
         super.onPause()
     }
-    override fun onDestroy() {
+    private fun detachPractice() {
+        refreshPractice = null
         AppState.practiceCommitted = null
         AppState.practiceState = null
+        AppState.practiceField = null
+        AppState.practicePreview = null
+        AppState.practiceParagraphs = null
+    }
+    override fun onDestroy() {
+        if (draft != null) detachPractice()
         super.onDestroy()
     }
     private fun back() {
@@ -286,15 +296,15 @@ class MainActivity : Activity() {
         if (next == Page.WELCOME) setupSteps = planSetup()
         val entering = page != next && root.childCount > 0
         if (draft != null) {
-            refreshPractice = null
-            AppState.practiceState = null
-            AppState.practiceCommitted = null
+            detachPractice()
             getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(root.windowToken, 0)
             draft?.clearFocus()
             draft?.text?.clear()
             draft = null
         }
         page = next
+        if (page == Page.PRACTICE) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         lastState = status()
         if (page == Page.HOME || page == Page.PRACTICE) {
             prefs.edit().putBoolean("visited", true).remove("setup").apply()
@@ -537,7 +547,18 @@ class MainActivity : Activity() {
         toggle("Place Kip on the left", "left")
         toggle("Show practice hint", "hint", true)
         toggle("Reduce motion", "still")
-        toggle("Insert complete sentences", "sentences", true)
+        toggle("Insert confirmed text", "sentences", true)
+        add(label("Wait for Kip to confirm each phrase. Turn off to insert words sooner, before corrections are complete.", 14))
+        gap(12)
+        toggle("Show live preview", "preview", true)
+        add(label("With confirmed text on, see words as you speak. The preview may change before insertion.", 14))
+        gap(12)
+        if (getSystemService(AudioManager::class.java)
+                .getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED).toBoolean()) {
+            toggle("Raw microphone", "rawMic")
+            add(label("Request unprocessed audio from this device. Try this if words sound clipped.", 14))
+            gap(12)
+        }
         row("Personal vocabulary") { vocabularyDialog() }
         row("Offline language", "English") { go(Page.ENGLISH) }
         row("Privacy & licenses") { go(Page.DATA) }
@@ -576,7 +597,8 @@ class MainActivity : Activity() {
                 gap(18)
                 title("Privacy")
                 copy("Your voice is processed offline with TinyASR. Recording begins when you tap Kip. Audio is cleared as it’s processed. Thumbnapp keeps no transcripts.")
-                copy("Personal vocabulary is stored locally until you clear it in Settings.")
+                gap(16)
+                copy("Live preview shows tentative words on screen while you dictate. You can turn it off in Settings. Personal vocabulary stays on this device until you clear it.")
                 gap(16)
                 copy("Accessibility lets Kip check the focused field, keyboard position and draft across apps. Inserted text belongs to the receiving app, which may sync it.")
                 gap(16)
@@ -675,7 +697,7 @@ class MainActivity : Activity() {
             privateImeOptions = "thumbnapp.practice"
             background = rounded(0xfffff1cb.toInt(), 20)
             gravity = Gravity.TOP
-            hint = "Your words will appear here…"
+            hint = "Your draft will appear here…"
             setHintTextColor(0xff795969.toInt())
             setTextColor(plum)
             typeface = body
@@ -683,12 +705,52 @@ class MainActivity : Activity() {
             setPadding(dp(16), dp(16), dp(16), dp(16))
         }
         draft = field
+        fun focusedField() = field.takeIf {
+            draft === it && it.isAttachedToWindow && it.hasWindowFocus() && it.isFocused
+        }
+        AppState.practiceField = ::focusedField
+        AppState.practiceParagraphs = applyBreaks@{ start, original, formatted ->
+            val active = focusedField() ?: return@applyBreaks
+            val text = active.text
+            if (BaseInputConnection.getComposingSpanStart(text) >= 0 ||
+                BaseInputConnection.getComposingSpanEnd(text) >= 0 ||
+                !canReflowPractice(text, active.selectionStart, active.selectionEnd, start, original, formatted)
+            ) return@applyBreaks
+            text.replace(start, start + original.length, formatted)
+            active.setSelection(start + formatted.length)
+        }
         val threeLines = field.lineHeight * 3 + field.paddingTop + field.paddingBottom
         add(field, -1, maxOf(dp(126), threeLines))
         gap(12)
         val result = label("This draft clears when you leave.", 14)
         result.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        add(result)
+        val preview = label("", 16).apply {
+            isSaveEnabled = false
+            importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+            visibility = View.INVISIBLE
+            setTextColor(ink)
+            ellipsize = TextUtils.TruncateAt.START
+            maxLines = 1
+        }
+        add(FrameLayout(this).apply {
+            addView(result, -1, -2)
+            addView(preview, -1, -2)
+        })
+        var previewMs: Long? = null
+        AppState.practicePreview = { open, tail ->
+            val visible = (open.isNotEmpty() || tail.isNotEmpty()) && focusedField() != null
+            val newlyVisible = visible && preview.visibility != View.VISIBLE
+            preview.text = if (visible) previewText(open, tail,
+                if (dark) 0xffc8a7b6.toInt() else 0xff856272.toInt()) else ""
+            preview.visibility = if (visible) View.VISIBLE else View.INVISIBLE
+            result.visibility = if (visible) View.INVISIBLE else View.VISIBLE
+            if (newlyVisible) {
+                if (previewMs == null) previewMs = android.os.SystemClock.elapsedRealtime() - AppState.practiceTappedAt
+                preview.requestRectangleOnScreen(
+                    android.graphics.Rect(0, 0, preview.width, preview.height + dp(74)), true)
+            }
+        }
         val mutedHint = label("Turn on microphone access in Quick Settings, then tap Kip to resume.", 14)
         add(mutedHint)
         refreshPractice = {
@@ -707,22 +769,24 @@ class MainActivity : Activity() {
         }
         AppState.practiceState = { state ->
             if (state != previous) {
+                if (state == null || state == KipButton.State.IDLE) AppState.practicePreview?.invoke("", "")
                 if (state == KipButton.State.STARTING || state == KipButton.State.LIVE &&
                     previous != KipButton.State.STARTING) {
                     firstMs = null
+                    previewMs = null
                     checkPhrase = withHint && field.text.isEmpty()
                     result.text = "This draft clears when you leave."
                 }
                 if (state == KipButton.State.IDLE && previous == KipButton.State.FINISHING) {
                     val elapsed = firstMs
-                    result.text = when {
-                        elapsed == null -> "No words added. Tap Kip to try again."
-                        checkPhrase && field.length() < 256 -> {
-                            val match = normalized(field.text.toString()) == normalized(prompt)
-                            (if (match) "Phrase matched" else "Different wording") +
-                                " · %.2f s to first text from tap".format(elapsed / 1000.0)
+                    result.text = if (elapsed == null) "No words added. Tap Kip to try again." else {
+                        val outcome = when {
+                            !checkPhrase || field.length() >= 256 -> "Draft updated"
+                            normalized(field.text.toString()) == normalized(prompt) -> "Phrase matched"
+                            else -> "Different wording"
                         }
-                        else -> "Draft updated · %.2f s to first text from tap".format(elapsed / 1000.0)
+                        val firstPreview = previewMs?.let { "preview %.2f s · ".format(it / 1000.0) }.orEmpty()
+                        "$outcome\nFrom tap · ${firstPreview}first insertion %.2f s".format(elapsed / 1000.0)
                     }
                 }
                 updateStatus(state)

@@ -190,7 +190,10 @@ internal class MicProbe(private val context: Context, private val interrupted: (
             watchingMode = true
             val min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             check(min > 0)
-            recorder = AudioRecord(MediaRecorder.AudioSource.MIC, 16000, AudioFormat.CHANNEL_IN_MONO,
+            val raw = context.getSharedPreferences("apps", Context.MODE_PRIVATE).getBoolean("rawMic", false) &&
+                audio.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED) == "true"
+            val source = if (raw) MediaRecorder.AudioSource.UNPROCESSED else MediaRecorder.AudioSource.MIC
+            recorder = AudioRecord(source, 16000, AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT, maxOf(min * 2, 3200))
             check(recorder.state == AudioRecord.STATE_INITIALIZED)
             recorder.addOnRoutingChangedListener(routingListener, main)

@@ -101,29 +101,61 @@ internal fun formatSpeech(before: String, after: String, delta: String, first: B
     }
 }
 
-/** Holds TinyASR output until a complete sentence or the final flush. */
-internal class SentenceBuffer {
-    private val pending = StringBuilder()
-
-    fun append(delta: String, final: Boolean = false, sentenceFinal: Boolean = false): List<String> {
-        if (delta.isNotEmpty()) {
-            val formatted = formatSpeech(pending.toString(), "", delta, pending.isEmpty(), false)
-            if (formatted.isNotEmpty()) pending.append(formatted)
+/** Keep the recognizer's exact spelling and joins. Only adapt the two draft edges. */
+internal fun confirmedText(
+    before: String, after: String, spans: List<SpeechSpan>, first: Boolean, final: Boolean
+): String {
+    val text = buildString {
+        for (span in spans) {
+            if (span.text.isEmpty()) continue
+            val separate = when {
+                span.join -> false
+                isNotEmpty() -> true
+                first -> needsSeparator(before, span.text)
+                else -> true
+            }
+            if (separate) append(' ')
+            append(span.text)
         }
-        if (sentenceFinal && pending.isNotBlank()) {
-            val sentence = pending.toString()
-            pending.setLength(0)
-            return listOf(sentence)
-        }
-        if (final && pending.isNotBlank()) {
-            val tail = pending.toString()
-            pending.setLength(0)
-            return listOf(tail)
-        }
-        if (final) pending.setLength(0)
-        return emptyList()
     }
+    if (!final) return text
+    if (text.isEmpty() && first) return ""
+    if (after.firstOrNull()?.isLetterOrDigit() == true) return "$text "
+    if (text.isNotEmpty() && text.last() in SENTENCE_END && after.isNotEmpty() &&
+        after.first() in SENTENCE_END && !text.endsWith("...")) return text.dropLast(1)
+    return text
+}
 
-    fun clear() = pending.setLength(0)
+/** Split before dispatch so an unsplittable token cannot leave a half-written batch. */
+internal fun verifiedChunks(text: String): List<String>? {
+    val chunks = mutableListOf<String>()
+    var start = 0
+    while (text.length - start > DraftWindow.CONTEXT) {
+        var end = start + DraftWindow.CONTEXT
+        while (end > start && !text[end].isWhitespace()) end--
+        if (end <= start || text.substring(start, end).isBlank()) return null
+        chunks += text.substring(start, end)
+        start = end
+    }
+    chunks += text.substring(start)
+    return chunks
+}
 
+/** A period already right of the cursor may belong to this phrase or a later one.
+ * Defer only the conflicting mark until another commit or Stop resolves it. */
+internal class ConfirmedEdges {
+    private var pending = ""
+    fun clear() { pending = "" }
+
+    fun format(before: String, after: String, spans: List<SpeechSpan>, first: Boolean, final: Boolean): String {
+        val prefix = if (spans.isNotEmpty()) pending else ""
+        if (final || spans.isNotEmpty()) clear()
+        val text = confirmedText(before, after, spans, first, final)
+        if (!final && text.isNotEmpty() && text.last() in SENTENCE_END &&
+            after.isNotEmpty() && after.first() in SENTENCE_END && !text.endsWith("...")) {
+            pending = text.takeLast(1)
+            return prefix + text.dropLast(1)
+        }
+        return prefix + text
+    }
 }

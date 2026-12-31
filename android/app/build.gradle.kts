@@ -27,14 +27,14 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
         assets.srcDir("../native/out/assets")
         jniLibs.srcDir("../native/out/jni")
     }
-    androidResources.noCompress += listOf("tzf", "onnx")
+    androidResources.noCompress += listOf("tzf", "onnx", "tpar")
     defaultConfig {
         applicationId = "app.hereisswapnil.thumbnapp"
         minSdk = 33
         targetSdk = 36
-        versionCode = 12
+        versionCode = 13
         testInstrumentationRunner = "app.hereisswapnil.thumbnapp.RecognitionCheck"
-        versionName = "1.0"
+        versionName = "1.0.1"
         manifestPlaceholders["appLabel"] = "Thumbnapp"
     }
     val keyPropsFile = rootProject.file("key.properties")
@@ -74,7 +74,7 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
         getByName("release") {
             signingConfig = releaseKey
             isDebuggable = false
-            // bridge.c resolves Java_local_thumbnapp_TinyAsr_* by name.
+            // bridge.c resolves Java_app_hereisswapnil_thumbnapp_TinyAsr_* by name.
             isMinifyEnabled = false
             isShrinkResources = false
         }
@@ -90,7 +90,8 @@ dependencies { "testImplementation"("junit:junit:4.13.2") }
 val prepareEnglish by tasks.registering(Exec::class) {
     workingDir("../native")
     commandLine("bash", "build.sh")
-    inputs.files("../native/build.sh", "../native/bridge.c", "../native/fetch.py", "../native/sources.txt")
+    inputs.files("../native/build.sh", "../native/bridge.c", "../native/fetch.py",
+        "../native/sources.txt", "../native/runtime.patch")
     outputs.dir("../native/out")
 }
 tasks.named("preBuild") { dependsOn(prepareEnglish) }
