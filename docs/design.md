@@ -10,15 +10,14 @@ Use the primary promise “Keep your keyboard. Retire your thumbs.” in acquisi
 
 | Use | File | Guidance |
 |---|---|---|
-| Launcher | [Icon](../brand/icons/launcher.svg) | Butter tile, capped Kip. The square export is for mask tests. |
-| Floating control | [Bubble](../brand/icons/bubble.svg) | Use the simple face, plus the prototype mic badge. Entire button gets one accessible name. |
-| App identity | [Horizontal](../brand/logos/horizontal.svg) | Keep clear space at least the height of the letter t on both sides. |
-| Small title | [Wordmark](../brand/logos/wordmark.svg) | Use reverse on plum. Do not squeeze the letters. |
-| Illustration | [Static library](../brand/kip) | One large character per app screen. Keep the host conversation clear. |
-| Animation | [Animated vectors](../motion) | Standalone SVG motion studies for browsers. Use static equivalents under reduced motion. |
-| Palette | [Tokens](../design/colors.json) | Plum on butter for core actions. Cream and milk for surfaces. Peach, mint, lilac and pink are supporting illustration colors. |
+| Launcher | [Icon](../assets/icons/launcher.svg) | Butter tile, capped Kip. The shipped Android icon currently uses the bubble mark. |
+| Floating control | [Bubble](../assets/icons/bubble.svg) | Use the simple face, plus the prototype mic badge. Entire button gets one accessible name. |
+| App identity | [Horizontal](../assets/logos/horizontal.svg) | Keep clear space at least the height of the letter t on both sides. |
+| Small title | [Wordmark](../assets/logos/wordmark.svg) | Do not squeeze the letters. |
+| Illustration | [Static library](../assets/kip) | One large character per app screen. Keep the host conversation clear. |
+| Palette | [Tokens](colors.json) | Plum on butter for core actions. Cream and milk for surfaces. Peach, mint, lilac and pink are supporting illustration colors. |
 
-Use Bricolage Grotesque 800 for display text and Manrope 500–750 for body and controls. Android should scale text with user font preferences. The mock host keyboard uses a system font. Launcher layers are studies pending adaptive mask, tint and vector conversion checks. White facial openings in the monochrome study must become transparent cutouts on Android.
+Use Bricolage Grotesque 800 for display text and Manrope 500–750 for body and controls. Android should scale text with user font preferences. The shipped fonts live in the Android app resources.
 
 ## Motion contract
 
