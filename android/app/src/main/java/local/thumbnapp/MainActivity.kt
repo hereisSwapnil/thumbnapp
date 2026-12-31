@@ -412,9 +412,11 @@ class MainActivity : Activity() {
                     buttonTintList = ColorStateList.valueOf(ink)
                 }
                 add(check)
+                gap(8)
+                add(label("Next: Tap Installed apps → Thumbnapp → Turn on.", 14).apply { setTextColor(muted) })
                 gap(10)
                 val open = action("Open accessibility settings") {
-                    openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    openSettings(accessibilitySettingsIntent())
                 }.apply { isEnabled = false; alpha = .45f }
                 check.setOnCheckedChangeListener { _, value -> open.isEnabled = value; open.alpha = if (value) 1f else .45f }
             }
@@ -422,6 +424,12 @@ class MainActivity : Activity() {
         }
         gap(4)
         action(if (page == Page.READY) "Go to Home" else "Not now", false) { go(Page.HOME) }
+    }
+
+    private fun accessibilitySettingsIntent() = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+        val component = android.content.ComponentName(this@MainActivity, KipService::class.java).flattenToString()
+        putExtra(":settings:fragment_args_key", component)
+        putExtra(":settings:show_fragment_args", Bundle().apply { putString(":settings:fragment_args_key", component) })
     }
 
     private fun tryPractice() {
@@ -549,7 +557,7 @@ class MainActivity : Activity() {
                 gap(16)
                 copy("To disable Kip, open Accessibility, then Installed apps and turn off Thumbnapp · Kip.")
                 gap(18)
-                row("Accessibility settings") { openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                row("Accessibility settings") { openSettings(accessibilitySettingsIntent()) }
                 row("App permissions") { openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
                 row("Open-source licenses") { go(Page.LICENSES) }
             }
