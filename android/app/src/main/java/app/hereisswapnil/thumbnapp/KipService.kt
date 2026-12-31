@@ -26,7 +26,7 @@ class KipService : AccessibilityService() {
     private var stream: SpeechWorker.Input? = null
     private val editor = ConnectionEditor({
         if (keyboardTop() == null) null else inputMethod?.currentInputConnection
-    }, { generation })
+    }, { generation }, ::accessibilityDraft)
     private val session = Dictation(editor)
     private var token = 0L
     private var sequence = 0L
@@ -51,6 +51,8 @@ class KipService : AccessibilityService() {
     private val apps by lazy { getSharedPreferences("apps", MODE_PRIVATE) }
     private var targetWindow: Int? = null
     private var targetField: EditorInfo? = null
+    private var selectionStart = -1
+    private var selectionEnd = -1
     private var compact = false
     private var resizingSince = 0L
     private var resizing = false
@@ -68,6 +70,23 @@ class KipService : AccessibilityService() {
             InputType.TYPE_TEXT_VARIATION_EMAIL_SUBJECT, InputType.TYPE_TEXT_VARIATION_FILTER -> true
             else -> false
         }
+    }
+
+    /** Some Compose web editors expose a focused node but no SurroundingText. */
+    private fun accessibilityDraft(): DraftWindow? {
+        val target = targetField ?: return null
+        val id = targetWindow ?: return null
+        val window = windows.firstOrNull { it.id == id } ?: return null
+        val node = window.root?.findFocus(android.view.accessibility.AccessibilityNodeInfo.FOCUS_INPUT)
+            ?: return null
+        if (node.packageName != target.packageName || !node.isEditable || node.isPassword ||
+            !node.isEnabled || !node.isVisibleToUser ||
+            (android.os.Build.VERSION.SDK_INT >= 34 && node.isAccessibilityDataSensitive)) return null
+        val text = node.text ?: return null
+        val start = node.textSelectionStart.takeIf { it >= 0 } ?: selectionStart
+        val end = node.textSelectionEnd.takeIf { it >= 0 } ?: selectionEnd
+        if (start < 0 || end < 0) return null
+        return DraftWindow.from(0, text, start, end, minimumLookBehind = 0)
     }
 
     private fun fieldAnchor(window: AccessibilityWindowInfo, info: EditorInfo, top: Int, host: Rect): Int? {
@@ -110,6 +129,8 @@ class KipService : AccessibilityService() {
         override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
             clearTarget()
             eligible = supported(attribute)
+            selectionStart = attribute.initialSelStart
+            selectionEnd = attribute.initialSelEnd
             if (eligible) targetField = attribute
             if (eligible) {
                 if (decoder == null) decoder = AppState.speech(this@KipService)
@@ -121,6 +142,8 @@ class KipService : AccessibilityService() {
                                        candidatesStart: Int, candidatesEnd: Int) {
             if (!eligible) return
             composing = candidatesStart >= 0 || candidatesEnd >= 0
+            selectionStart = start
+            selectionEnd = end
             val current = editor.snapshot()
             if (composing || current != null &&
                 (current.start != minOf(start, end) || current.end != maxOf(start, end))) cancel()
@@ -158,6 +181,8 @@ class KipService : AccessibilityService() {
         resizingSince = 0L
         targetWindow = null
         targetField = null
+        selectionStart = -1
+        selectionEnd = -1
         generation++
         eligible = false
         composing = false

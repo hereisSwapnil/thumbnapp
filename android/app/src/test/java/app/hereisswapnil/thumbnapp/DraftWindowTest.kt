@@ -55,4 +55,12 @@ class DraftWindowTest {
         assertNull(DraftWindow.from(0, "x".repeat(2049), 0, 2049))
         assertNull(read("", 0).replacing("x".repeat(DraftWindow.CONTEXT + 1)))
     }
+
+    @Test fun acceptsAnEditorThatReturnsASmallerValidWindow() {
+        val window = checkNotNull(
+            DraftWindow.from(200, "x".repeat(64), 64, 64, minimumLookBehind = 64)
+        )
+        assertEquals(264, window.start)
+        assertNull(DraftWindow.from(200, "x".repeat(64), 64, 64))
+    }
 }

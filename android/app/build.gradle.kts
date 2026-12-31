@@ -32,9 +32,9 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
         applicationId = "app.hereisswapnil.thumbnapp"
         minSdk = 33
         targetSdk = 36
-        versionCode = 14
+        versionCode = 15
         testInstrumentationRunner = "app.hereisswapnil.thumbnapp.RecognitionCheck"
-        versionName = "1.0.2"
+        versionName = "1.1.0"
         manifestPlaceholders["appLabel"] = "Thumbnapp"
     }
     val keyPropsFile = rootProject.file("key.properties")

@@ -25,13 +25,19 @@ internal data class DraftWindow private constructor(
         const val CONTEXT = 1024
         private const val MAX_SELECTION = 2048
 
-        fun from(offset: Int, text: CharSequence, anchor: Int, focus: Int): DraftWindow? {
+        fun from(
+            offset: Int,
+            text: CharSequence,
+            anchor: Int,
+            focus: Int,
+            minimumLookBehind: Int = CONTEXT
+        ): DraftWindow? {
             if (offset < 0 || text.length > Int.MAX_VALUE - offset) return null
             val left = minOf(anchor, focus)
             val right = maxOf(anchor, focus)
             if (left < 0 || right > text.length || right - left > MAX_SELECTION) return null
             // A clipped left edge must still cover the expected look-behind.
-            if (offset > 0 && left < CONTEXT) return null
+            if (offset > 0 && left < minimumLookBehind) return null
             return DraftWindow(
                 offset + left,
                 text.substring(maxOf(0, left - CONTEXT), left),
@@ -45,7 +51,8 @@ internal data class DraftWindow private constructor(
 /** The provider must recheck eligibility on each call. */
 internal class ConnectionEditor(
     private val connection: () -> AccessibilityInputConnection?,
-    private val generation: () -> Long
+    private val generation: () -> Long,
+    private val accessibilityDraft: () -> DraftWindow? = { null }
 ) : Editor {
     private var revision = 0L
     private var expected: DraftWindow? = null
@@ -94,9 +101,18 @@ internal class ConnectionEditor(
                 android.view.inputmethod.BaseInputConnection.getComposingSpanStart(field.text) >= 0) return null
             return DraftWindow.from(0, field.text, field.selectionStart, field.selectionEnd)
         }
-        val value = connection()?.getSurroundingText(DraftWindow.CONTEXT, DraftWindow.CONTEXT, 0)
-            ?: return null
-        return DraftWindow.from(value.offset, value.text, value.selectionStart, value.selectionEnd)
+        val connection = connection() ?: return null
+        // A few web editors reject the normal 1K/1K request even though they
+        // support the same API with a smaller window. Keep reducing the request
+        // until we get a valid absolute selection; the readback remains strict.
+        for (context in intArrayOf(DraftWindow.CONTEXT, 512, 256, 128, 64, 0)) {
+            val value = connection.getSurroundingText(context, context, 0) ?: continue
+            DraftWindow.from(
+                value.offset, value.text, value.selectionStart, value.selectionEnd,
+                minimumLookBehind = context
+            )?.let { return it }
+        }
+        return accessibilityDraft()
     }
 
     override fun snapshot(): Target? {
