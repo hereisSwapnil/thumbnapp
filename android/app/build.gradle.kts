@@ -1,4 +1,5 @@
 import java.io.File
+import java.util.Properties
 
 apply(plugin = "com.android.application")
 apply(plugin = "org.jetbrains.kotlin.android")
@@ -35,7 +36,21 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
         testInstrumentationRunner = "local.thumbnapp.RecognitionCheck"
         versionName = "0.12"
     }
-    val releaseKey = if (releaseCredentials.values.any { it != null }) {
+    val keyPropsFile = rootProject.file("key.properties")
+    val releaseKey = if (keyPropsFile.isFile) {
+        val props = Properties().apply { keyPropsFile.inputStream().use(::load) }
+        val storePath = props.getProperty("storeFile")?.trim().orEmpty()
+        val keyFile = rootProject.file(storePath)
+        check(storePath.isNotEmpty() && keyFile.isFile && keyFile.canRead()) {
+            "storeFile in key.properties must point to a readable keystore: $storePath"
+        }
+        signingConfigs.create("release") {
+            storeFile = keyFile
+            storePassword = props.getProperty("storePassword")
+            keyAlias = props.getProperty("keyAlias")
+            keyPassword = props.getProperty("keyPassword")
+        }
+    } else if (releaseCredentials.values.any { it != null }) {
         val missing = releaseCredentials.filterValues { it.isNullOrBlank() }.keys
         check(missing.isEmpty()) { "Missing release signing variables: ${missing.joinToString()}" }
         val keyFile = File(releaseCredentials.getValue("THUMBNAPP_KEYSTORE")!!)

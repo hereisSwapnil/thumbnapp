@@ -1,0 +1,4 @@
+storeFile=keys/thumbnapp-release.jks
+storePassword=replace_with_your_keystore_password
+keyAlias=thumbnapp
+keyPassword=replace_with_your_key_password
