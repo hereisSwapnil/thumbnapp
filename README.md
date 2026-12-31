@@ -25,7 +25,7 @@ rustup target add aarch64-linux-android
 # Optional test host
 adb install -r fixture/build/outputs/apk/debug/fixture-debug.apk
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n local.thumbnapp.harness/local.thumbnapp.MainActivity
+adb shell am start -n app.hereisswapnil.thumbnapp.harness/app.hereisswapnil.thumbnapp.MainActivity
 ```
 
 ### First run · 0.12-dev
@@ -38,6 +38,12 @@ adb shell am start -n local.thumbnapp.harness/local.thumbnapp.MainActivity
 
 The app follows the system theme. To regenerate the Android illustrations from the source vectors, run `uv run --no-project --with cairosvg python scripts/android_art.py` from the repository root with Cairo installed.
 
+### Offline speech and personal vocabulary
+
+The debug app is labeled **Thumbnapp Test** and uses separate permissions and preferences. Open Settings → Personal vocabulary to add uncommon names, one per line. Save to apply hints on the next recording, or clear the list and save to remove them. Hints can influence similar-sounding words. Review the draft before sending.
+
+TinyASR runs with beam width two. During dictation the app compares full-context updates and uses the end-of-turn signal to hold uncertain words during a thinking pause. Stop flushes the remaining speech. Words already inserted are never rewritten. No additional weights, network access or automatic vocabulary collection are required.
+
 ### Phone-only recognition check
 
 The optional instrumentation APK uses digital silence and a generated spoken fixture. Build the fixture with macOS say and FFmpeg. No audio is committed to Git. Set ANDROID_SERIAL to the physical phone before installing. Instrumentation restarts the app process, so end any dictation first.
@@ -49,19 +55,21 @@ cd android
 bash native/accuracy.sh
 ./gradlew :app:assembleDebugAndroidTest
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell am instrument -w local.thumbnapp.harness.test/local.thumbnapp.RecognitionCheck
+adb shell am instrument -w app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
 # With Home already set up and the phone unlocked, check the wide layout in landscape
-adb shell am instrument -w -e wide true local.thumbnapp.harness.test/local.thumbnapp.RecognitionCheck
+adb shell am instrument -w -e wide true app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
 # Compare generated English speech at six speaking rates
-adb shell am instrument -w -e accuracy true local.thumbnapp.harness.test/local.thumbnapp.RecognitionCheck
+adb shell am instrument -w -e accuracy true app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
+# Compare beam widths, streaming policies and personal vocabulary
+adb shell am instrument -w -e compare true app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
 # Score the noisy and fast variants separately
-adb shell am instrument -w -e challenging true local.thumbnapp.harness.test/local.thumbnapp.RecognitionCheck
+adb shell am instrument -w -e challenging true app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
 # One 15-minute worker session with minute-by-minute memory and thermal readings
-adb shell am instrument -w -e endurance true local.thumbnapp.harness.test/local.thumbnapp.RecognitionCheck
+adb shell am instrument -w -e endurance true app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
 # Check a single continuous 73-second worker session using generated speech
-adb shell am instrument -w -e sustained true local.thumbnapp.harness.test/local.thumbnapp.RecognitionCheck
+adb shell am instrument -w -e sustained true app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
 # Repeat with 30 ten-second inputs, padded with leading silence
-adb shell am instrument -w -e extended true local.thumbnapp.harness.test/local.thumbnapp.RecognitionCheck
+adb shell am instrument -w -e extended true app.hereisswapnil.thumbnapp.harness.test/app.hereisswapnil.thumbnapp.RecognitionCheck
 # Restore service binding after Android stops the instrumentation target
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```

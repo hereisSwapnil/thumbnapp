@@ -25,6 +25,7 @@ internal class SpeechWorker(assets: AssetManager) : AutoCloseable {
 
     inner class Input(
         private val commit: (String, Boolean) -> Unit,
+        private val vocabulary: String = "",
         private val failure: () -> Unit
     ) {
         // Leave one slot for the final marker even at the 150-frame limit.
@@ -89,7 +90,7 @@ internal class SpeechWorker(assets: AssetManager) : AutoCloseable {
         private fun decode() {
             if (cancelled) return
             try {
-                checkNotNull(model).Stream().use { stream ->
+                checkNotNull(model).Stream(vocabulary = vocabulary).use { stream ->
                     while (!cancelled) {
                         val frame = frames.take()
                         if (cancelled) { frame.fill(0); return }

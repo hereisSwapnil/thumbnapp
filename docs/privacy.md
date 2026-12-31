@@ -20,4 +20,5 @@ Words appear in your draft as you speak. Review the draft for errors. Thumbnapp 
 - Closing the keyboard or leaving the field interrupts dictation. Removing a Bluetooth audio device can also stop recording, even when the phone microphone is active. Words already inserted stay in the draft. Delete them in the receiving app if needed.
 - To disable the overlay, open Thumbnapp → Privacy → Accessibility settings, then turn off Thumbnapp · Kip. On some phones it appears under Installed apps.
 - To change microphone or notification access, open Thumbnapp → Privacy → App permissions. Missing access prevents recording.
+- Optional personal vocabulary is saved in private app preferences. Only terms entered in Settings are used as local recognition hints. Clear the list and save to remove it. The app does not learn vocabulary from drafts.
 - Practice text and timing are temporary. Leaving the practice page clears the draft. The app retains setup progress, permission prompt history and display preferences locally. Clearing application data removes these settings and does not remove text in other apps.

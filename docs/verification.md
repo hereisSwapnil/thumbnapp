@@ -1,5 +1,19 @@
 # Test and verification plan
 
+## TinyASR adaptive streaming • Samsung SM-A356E, Android 17
+
+The 1.0-dev debug build runs alongside the release. Run the README compare mode after generating the accuracy fixtures. Each triple reports the old release policy, adaptive policy and native commits alone, all reconstructed from the same events. Vocabulary pairs report adaptive and native results. Exact matches include casing and punctuation. Synthetic samples are small and results vary with scheduling.
+
+After tightening the release of unrefined words, an early fast-speech trial dropped “for calling” when the final decoder omitted the opening sentence. The adapter now releases an agreed sentence through its terminal mark with a capitalized successor. Regression tests cover thinking pauses, provisional ellipses, greedy-tail corrections and sentence boundaries.
+
+Final paced runs emitted live output on all six clips in each condition. Clean and fast each had 0/57 word errors, seeded 12 dB noise had 1/57 (“eat” for “leave”). Median first decoder output was 729, 649.5 and 834.5 ms respectively. The fast trial preserved the greeting and removed a spurious “vote” present in legacy replay. The noisy error was corrected in the final native result too late for either streaming policy. Word scoring ignores case and punctuation.
+
+Landscape passed after unlocking the phone. The 7,295-unit editor fixture, simulated interruption checks, 12 JVM tests and debug lint (zero errors, eight warnings) passed. No microphone audio, live third-party draft, real phone call, or user vocabulary was captured. App-level permissions were not changed. Results exclude real microphone startup, keyboard rendering and cross-app insertion.
+
+Final comparison at beam 2 matched 4/6 exact references in both streaming policies and 3/6 with commits alone. Beam 1 matched 3/6 adaptive, and 4 and 6 matched 4/6 with more processing time than 2. The score 3.0 test with explicit Swapnil and Thumbnapp hints matched both names. One synthetic name test does not establish general vocabulary accuracy. The 30 ten-second runs passed with p95 decoder flush 199 ms. Paced first output was 740 ms on the reference clip. Continuous replay returned 84 updates and all eight expected occurrences over 73.28 seconds.
+
+## Release criteria
+
 The criteria below are proposed release gates. The browser checks and Android debug harness with JVM tests are runnable today. Android results must be collected against an identified build. Missing evidence is unverified.
 
 ## Current checks

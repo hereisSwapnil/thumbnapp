@@ -2,9 +2,9 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application android:theme="@android:style/Theme.Material.Light.NoActionBar"
-        android:enableOnBackInvokedCallback="true" android:allowBackup="false" android:icon="@drawable/kip" android:label="Thumbnapp">
+        android:enableOnBackInvokedCallback="true" android:allowBackup="false" android:icon="@drawable/kip" android:label="${appLabel}">
         <service android:name=".KipService" android:exported="true"
-            android:label="Thumbnapp" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            android:label="${appLabel}" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>

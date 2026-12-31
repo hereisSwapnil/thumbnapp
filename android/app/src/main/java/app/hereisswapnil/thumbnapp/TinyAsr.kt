@@ -8,7 +8,7 @@ import java.security.MessageDigest
 class TinyAsr(assets: AssetManager) : AutoCloseable {
     private external fun load(assets: AssetManager): Long
     private external fun unload(model: Long)
-    private external fun open(model: Long): Long
+    private external fun open(model: Long, beam: Int, context: ByteArray?, bias: Float): Long
     private external fun feed(session: Long, samples: ShortArray?): ByteArray?
     private external fun close(session: Long)
 
@@ -33,8 +33,15 @@ class TinyAsr(assets: AssetManager) : AutoCloseable {
         check(model != 0L)
     }
 
-    inner class Stream : AutoCloseable {
-        private var handle = open(model).also { check(it != 0L) }
+    inner class Stream(
+        beam: Int = 2,
+        vocabulary: String = "",
+        bias: Float = 3f,
+        private val observe: ((JSONArray) -> Unit)? = null
+    ) : AutoCloseable {
+        init { require(beam in 1..6 && vocabulary.length <= 1024 && '\u0000' !in vocabulary) }
+        private var handle = open(model, beam, vocabulary.takeIf { it.isNotBlank() }?.encodeToByteArray(), bias)
+            .also { check(it != 0L) }
         private var finished = false
 
         private val transcript = StreamingTranscript()
@@ -44,7 +51,9 @@ class TinyAsr(assets: AssetManager) : AutoCloseable {
             finished = samples == null
             val bytes = checkNotNull(feed(handle, samples))
             if (bytes.size == 2 && bytes[0].toInt() == 91 && bytes[1].toInt() == 93) return ""
-            return transcript.consume(JSONArray(bytes.decodeToString()))
+            val events = JSONArray(bytes.decodeToString())
+            observe?.invoke(events)
+            return transcript.consume(events)
         }
 
         override fun close() {
@@ -60,7 +69,9 @@ class TinyAsr(assets: AssetManager) : AutoCloseable {
 }
 
 /** Tracks the portion of the unfinished region already sent to the editor. */
-internal class StreamingTranscript {
+internal class StreamingTranscript(private val adaptive: Boolean = true) {
+    private var pauseAt = Double.NEGATIVE_INFINITY
+    private var unfinished = false
     private data class Word(val text: String, val join: Boolean, val start: Double, val end: Double) {
         // Punctuation and casing frequently change when a sentence is frozen.
         val key = text.trim { !it.isLetterOrDigit() }.ifEmpty { text }
@@ -73,9 +84,10 @@ internal class StreamingTranscript {
     }
 
     private var previous = emptyList<Word>()
+    private var previousRefined = 0
     private val issued = mutableListOf<Word>()
 
-    private fun advance(words: List<Word>, finalRegion: Boolean): List<Word> {
+    private fun advance(words: List<Word>, finalRegion: Boolean, refined: Int = words.size): List<Word> {
         var skip = 0
         while (skip < minOf(words.size, issued.size) && words[skip].matches(issued[skip])) skip++
 
@@ -88,7 +100,7 @@ internal class StreamingTranscript {
             val suffix = latest.text.drop(old.text.length)
             if (suffix.length == 1 && suffix[0] in ",.!?;:" &&
                 latest.text.startsWith(old.text, ignoreCase = true) &&
-                (finalRegion || previous.getOrNull(skip - 1)?.text == latest.text)) {
+                (finalRegion || (skip <= refined && previous.getOrNull(skip - 1)?.text == latest.text))) {
                 mark = latest.copy(text = suffix, join = true)
                 issued[skip - 1] = latest
             }
@@ -108,6 +120,7 @@ internal class StreamingTranscript {
             previous = if (words.size <= previous.size && words.indices.all { words[it].matches(previous[it]) }) {
                 previous.drop(words.size)
             } else emptyList()
+            previousRefined = (previousRefined - words.size).coerceIn(0, previous.size)
             val delta = words.subList(skip, words.size)
             return if (mark == null) delta else listOf(mark) + delta
         }
@@ -115,11 +128,34 @@ internal class StreamingTranscript {
         // Require agreement on the new words, even if punctuation changed in
         // the prefix. Keep the newest word private until it has a successor.
         val prior = previous
+        val confirmed = minOf(previousRefined, refined)
+        previousRefined = refined
         previous = words
         if (skip != issued.size || skip >= prior.size || skip >= words.lastIndex) return listOfNotNull(mark)
         if (issued.indices.any { !prior[it].matches(issued[it]) }) return listOfNotNull(mark)
+        // Release the first refined word quickly. Later words need agreement
+        // across refined hypotheses and room for a split or merge.
+        val newest = words.last().end
+        val paused = newest <= pauseAt
+        // Release the entire agreed sentence together, including short words
+        // before its mark. Otherwise a later decode can drop half a greeting.
+        val boundary = (skip until minOf(refined, prior.size, words.lastIndex)).firstOrNull { i ->
+            val text = words[i].text
+            text == prior[i].text && !text.endsWith("...") &&
+                text.lastOrNull()?.let { it in ".?!" } == true &&
+                words[i + 1].text.firstOrNull()?.isUpperCase() == true
+        } ?: -1
+        fun ready(i: Int): Boolean {
+            if (!adaptive) return true
+            if (words[i].text.endsWith("...")) return false
+            if (paused && unfinished && i >= words.lastIndex - 1) return false
+            if (i <= boundary) return true
+            if (i == 0) return refined > 0
+            return i < confirmed && (i < refined - 2 || newest - words[i].end >= 0.8)
+        }
         var stable = skip
-        while (stable < minOf(prior.size, words.lastIndex) && prior[stable].text == words[stable].text &&
+        while (stable < minOf(prior.size, words.lastIndex) && ready(stable) &&
+            prior[stable].text == words[stable].text &&
             prior[stable].join == words[stable].join) stable++
         val delta = words.subList(skip, stable)
         issued.addAll(delta)
@@ -133,10 +169,15 @@ internal class StreamingTranscript {
             for (i in 0 until events.length()) {
                 val event = events.getJSONObject(i)
                 val delta = when (event.getString("type")) {
-                    "eou" -> continue
+                    "eou" -> {
+                        pauseAt = event.getDouble("at")
+                        unfinished = event.getDouble("p") <= 0.5
+                        continue
+                    }
                     "partial" -> {
-                        val words = event.getJSONArray("open").words() + event.getJSONArray("tail").words()
-                        advance(words, false)
+                        val open = event.getJSONArray("open").words()
+                        val words = open + event.getJSONArray("tail").words()
+                        advance(words, false, if (adaptive) open.size else words.size)
                     }
                     "commit" -> {
                         advance(event.getJSONArray("words").words(), true)

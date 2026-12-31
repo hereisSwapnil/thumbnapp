@@ -25,4 +25,5 @@ Karen|184|I really really like the new design.
 Moira|145|Where did you leave the keys to the blue car?
 Aman|175|Thanks for calling. I will get back to you soon.
 CASES
+generate_clip Vocabulary Rishi 155 "Please ask Swapnil to open Thumbnapp tomorrow."
 cp "$dir"/accuracy-*.pcm "$dir/accuracy.tsv" "$assets/"

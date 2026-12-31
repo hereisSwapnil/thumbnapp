@@ -537,11 +537,34 @@ class MainActivity : Activity() {
         toggle("Place Kip on the left", "left")
         toggle("Show practice hint", "hint", true)
         toggle("Reduce motion", "still")
+        row("Personal vocabulary") { vocabularyDialog() }
         row("Offline language", "English") { go(Page.ENGLISH) }
         row("Privacy & licenses") { go(Page.DATA) }
         row("Review setup") { fromSettings = false; go(Page.WELCOME) }
         gap(22, 1f)
         action("Done") { go(Page.HOME) }
+    }
+
+    private fun vocabularyDialog() {
+        val field = EditText(this).apply {
+            hint = "Swapnil\nThumbnapp"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+            isSaveEnabled = false
+            filters = arrayOf(android.text.InputFilter.LengthFilter(1024))
+            minLines = 3
+            maxLines = 6
+            setText(prefs.getString("vocabulary", ""))
+        }
+        AlertDialog.Builder(this).setTitle("Personal vocabulary")
+            .setMessage("Add uncommon names or terms, one per line. Saved on this device only. Up to 1,024 characters. Clear the list to remove all hints.")
+            .setView(field).setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                val words = field.text.toString().replace("\u0000", "").trim()
+                prefs.edit().putString("vocabulary", words.ifEmpty { null }).apply()
+            }.show()
     }
 
     private fun details() {
@@ -552,6 +575,7 @@ class MainActivity : Activity() {
                 gap(18)
                 title("Privacy")
                 copy("Your voice is processed offline with TinyASR. Recording begins when you tap Kip. Audio is cleared as it’s processed. Thumbnapp keeps no transcripts.")
+                copy("Personal vocabulary is stored locally until you clear it in Settings.")
                 gap(16)
                 copy("Accessibility lets Kip check the focused field, keyboard position and draft across apps. Inserted text belongs to the receiving app, which may sync it.")
                 gap(16)

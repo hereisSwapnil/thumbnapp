@@ -13,7 +13,7 @@ import java.nio.ByteOrder
 class RecognitionCheck : Instrumentation() {
     /** Synthetic recognizer events. Each pair is a word and its end time in ms. */
     private fun checkRevisions() {
-        val transcript = StreamingTranscript()
+        var transcript = StreamingTranscript(false)
         var startMs = 0
         fun event(committed: Boolean, vararg words: Pair<String, Int>): String {
             val items = JSONArray()
@@ -26,7 +26,7 @@ class RecognitionCheck : Instrumentation() {
                 startMs = at
                 JSONObject().put("type", "commit").put("words", items)
             } else {
-                JSONObject().put("type", "partial").put("open", JSONArray()).put("tail", items)
+                JSONObject().put("type", "partial").put("open", items).put("tail", JSONArray())
             }
             return transcript.consume(JSONArray().put(event))
         }
@@ -55,6 +55,31 @@ class RecognitionCheck : Instrumentation() {
         check(event(false, "Hello" to 3520) == "")
         check(event(false, "Hello" to 3520, "there" to 3760) == "Hello")
         check(event(true, "Hello," to 3520, "there." to 3760) == ", there.")
+
+        transcript = StreamingTranscript()
+        check(event(false, "Could" to 4000, "we" to 4200) == "")
+        fun pause(p: Double) {
+            check(transcript.consume(JSONArray().put(JSONObject().put("type", "eou")
+                .put("at", 4.6).put("p", p))).isEmpty())
+        }
+        pause(0.2)
+        check(event(false, "Could" to 4000, "we..." to 4200) == "")
+        pause(0.9)
+        check(event(false, "Could" to 4000, "we" to 4200) == "Could")
+        check(event(true, "Could" to 4000, "we?" to 4200) == "we?")
+        fun tail(text: String): String {
+            val words = JSONArray().put(JSONObject().put("text", text).put("start", 5).put("end", 5.2))
+                .put(JSONObject().put("text", "now").put("start", 5.2).put("end", 5.4))
+            return transcript.consume(JSONArray().put(JSONObject().put("type", "partial")
+                .put("open", JSONArray()).put("tail", words)))
+        }
+        check(tail("Wait").isEmpty() && tail("Wait").isEmpty())
+        check(event(true, "Wake" to 5200, "now!" to 5400) == "Wake now!")
+        check(event(false, "Thanks" to 5600, "for" to 5800, "calling." to 6000).isEmpty())
+        check(event(false, "Thanks" to 5600, "for" to 5800, "calling." to 6000,
+            "I" to 6200) == "Thanks for calling.")
+        check(event(true, "Thanks" to 5600, "for" to 5800, "calling." to 6000).isEmpty())
+        check(event(true, "I" to 6200, "agree." to 6600) == "I agree.")
     }
 
     private fun render(chunks: List<String>, before: String = "", after: String = ""): String {
@@ -80,6 +105,7 @@ class RecognitionCheck : Instrumentation() {
     private var accuracy = false
     private var sustained = false
     private var extended = false
+    private var compare = false
     override fun onCreate(arguments: Bundle?) {
         wide = arguments?.getString("wide") == "true"
         challenging = arguments?.getString("challenging") == "true"
@@ -87,6 +113,7 @@ class RecognitionCheck : Instrumentation() {
         accuracy = arguments?.getString("accuracy") == "true"
         sustained = arguments?.getString("sustained") == "true"
         extended = arguments?.getString("extended") == "true"
+        compare = arguments?.getString("compare") == "true"
         start()
     }
     override fun onStart() {
@@ -156,6 +183,10 @@ class RecognitionCheck : Instrumentation() {
             val before = elapsedRealtime()
             TinyAsr(targetContext.assets).use { engine ->
                 results.putLong("loadMs", elapsedRealtime() - before)
+                if (compare) {
+                    compareDecoders(engine, context.assets, results)
+                    return@use
+                }
                 if (accuracy || challenging) {
                     checkAccuracy(engine, context.assets, results, challenging)
                     return@use

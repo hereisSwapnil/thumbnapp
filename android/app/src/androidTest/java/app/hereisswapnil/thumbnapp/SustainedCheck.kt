@@ -31,7 +31,7 @@ internal fun checkSustained(assets: AssetManager, speech: List<ShortArray>, resu
                 finished = true
                 done.countDown()
             }
-        }, { done.countDown() })
+        }) { done.countDown() }
         try {
             val tail = ShortArray(193)
             repeat(block.size * repetitions) { i ->

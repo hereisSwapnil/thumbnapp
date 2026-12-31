@@ -1,7 +1,7 @@
 package app.hereisswapnil.thumbnapp
 
 import android.media.AudioManager
-import local.thumbnapp.MicRoute.State
+import app.hereisswapnil.thumbnapp.MicRoute.State
 
 /** Deterministic policy checks. No real audio device, telephony or permissions needed. */
 internal fun checkMicInterruptions() {

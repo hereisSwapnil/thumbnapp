@@ -35,6 +35,7 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
         versionCode = 12
         testInstrumentationRunner = "app.hereisswapnil.thumbnapp.RecognitionCheck"
         versionName = "1.0"
+        manifestPlaceholders["appLabel"] = "Thumbnapp"
     }
     val keyPropsFile = rootProject.file("key.properties")
     val releaseKey = if (keyPropsFile.isFile) {
@@ -67,6 +68,7 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
     buildTypes {
         getByName("debug") {
             applicationIdSuffix = ".harness"
+            manifestPlaceholders["appLabel"] = "Thumbnapp Test"
             versionNameSuffix = "-dev"
         }
         getByName("release") {

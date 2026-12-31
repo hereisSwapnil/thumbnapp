@@ -27,8 +27,19 @@ JNIEXPORT jlong JNICALL METHOD(load)(JNIEnv *env, jobject self, jobject assets) 
     return (jlong)(intptr_t)models;
 }
 
-JNIEXPORT jlong JNICALL METHOD(open)(JNIEnv *env, jobject self, jlong model) {
-    return (jlong)(intptr_t)tinyasr_session_new((tinyasr_models *)(intptr_t)model, "en", NULL, 2, 0, NULL, 0);
+JNIEXPORT jlong JNICALL METHOD(open)(JNIEnv *env, jobject self, jlong model, jint beam, jbyteArray context, jfloat bias) {
+    tinyasr_session *s = tinyasr_session_new((tinyasr_models *)(intptr_t)model, "en", NULL, beam, 0, NULL, 0);
+    if (s && context) {
+        char words[4097];
+        jsize n = (*env)->GetArrayLength(env, context);
+        if (n >= sizeof words) { tinyasr_session_free(s); return 0; }
+        (*env)->GetByteArrayRegion(env, context, 0, n, (jbyte *)words);
+        if ((*env)->ExceptionCheck(env)) { tinyasr_session_free(s); return 0; }
+        words[n] = 0;
+        tinyasr_session_set_context(s, words, NULL, NULL, bias);
+        wipe(words, n);
+    }
+    return (jlong)(intptr_t)s;
 }
 
 // Copy standard UTF-8 before the next library call invalidates the returned JSON.

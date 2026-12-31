@@ -10,6 +10,12 @@ A dedicated worker opens AudioRecord at 16 kHz mono PCM16. It reads at most 320 
 
 The arm64 build compiles the pinned Rust runtime with its C interface and a small JNI adapter. Only English is selected from the en-ru-uk pack. Silero VAD detects speech. The app verifies both unpacked asset digests before opening the native model. The runtime and model notices ship in assets. This is an Android feasibility experiment, with no assumption of cross-device compatibility or Play approval.
 
+### Adaptive release policy
+
+The current adapter supersedes the one-word hold described above. It distinguishes full-context open words from the greedy tail. The first agreed word can appear as soon as the current full-context pass includes it and a successor is present. For subsequent words, prefer two matching full-context snapshots with two refined successors or 800 ms of following word timestamps. A repeated terminal mark before a capitalized successor can release sooner. During an unfinished pause (p ≤ 0.5), protect an extra word and suppress provisional ellipses. This signal never stops capture. A native commit releases outstanding words, including on Stop. Timings are evidence from the recognizer, not wall-clock deadlines.
+
+The service takes a snapshot of the manually entered vocabulary when a session starts. The worker supplies up to 1,024 UTF-16 units as standard UTF-8 to TinyASR's context API with score 3.0. Empty vocabulary skips biasing. The context never includes editor contents. Native decoding already adapts the refresh gap under load.
+
 ## Technology choices
 
 | Boundary | Proposed implementation | Reason |

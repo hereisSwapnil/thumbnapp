@@ -249,7 +249,7 @@ class KipService : AccessibilityService() {
         token = session.start() ?: return cancel()
         sequence = 0
         written = false
-        val input = engine.Input(::accept) {
+        val input = engine.Input(::accept, apps.getString("vocabulary", "").orEmpty()) {
             cancel()
             Toast.makeText(this, "Recognition interrupted", Toast.LENGTH_SHORT).show()
         }
