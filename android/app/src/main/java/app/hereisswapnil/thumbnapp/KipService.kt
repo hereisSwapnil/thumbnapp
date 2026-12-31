@@ -254,7 +254,7 @@ class KipService : AccessibilityService() {
         written = false
         sentenceMode = apps.getBoolean("sentences", true)
         sentenceBuffer.clear()
-        val input = engine.Input(::accept, apps.getString("vocabulary", "").orEmpty()) {
+        val input = engine.Input({ delta, final, sentenceFinal -> accept(delta, final, sentenceFinal) }, apps.getString("vocabulary", "").orEmpty()) {
             cancel()
             Toast.makeText(this, "Recognition interrupted", Toast.LENGTH_SHORT).show()
         }
@@ -270,10 +270,10 @@ class KipService : AccessibilityService() {
         }
     }
 
-    private fun accept(delta: String, final: Boolean) {
+    private fun accept(delta: String, final: Boolean, sentenceFinal: Boolean) {
         if (!session.active || keyboardTop() == null) return cancel()
         if (sentenceMode) {
-            val sentences = sentenceBuffer.append(delta, final)
+            val sentences = sentenceBuffer.append(delta, final, sentenceFinal)
             if (sentences.isEmpty() && !final) return
             if (sentences.isEmpty()) {
                 acceptText("", true)

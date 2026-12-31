@@ -102,11 +102,10 @@ class RecognitionCheck : Instrumentation() {
     private fun checkSentenceBuffer(results: Bundle) {
         val buffer = SentenceBuffer()
         check(buffer.append("Hello").isEmpty())
-        check(buffer.append(". Next") == listOf("Hello."))
-        check(buffer.append(" question?") == listOf("Next question?"))
-        check(buffer.append("unfinished thought", final = true) == listOf("unfinished thought"))
+        check(buffer.append(". Next question?", sentenceFinal = true) == listOf("Hello. Next question?"))
+        check(buffer.append("unfinished thought", final = true) == listOf("Unfinished thought"))
         val guarded = SentenceBuffer()
-        check(guarded.append("Dr. Rao has 3.14 points. Next.") == listOf("Dr. Rao has 3.14 points.", "Next."))
+        check(guarded.append("Dr. Rao has 3.14 points. Next.", sentenceFinal = true) == listOf("Dr. Rao has 3.14 points. Next."))
         results.putBoolean("sentenceBuffer", true)
     }
 

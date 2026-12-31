@@ -22,7 +22,7 @@ internal fun checkSustained(assets: AssetManager, speech: List<ShortArray>, resu
         val start = SystemClock.uptimeMillis()
         var finished = false
         var late = false
-        val input = worker.Input({ text, final ->
+        val input = worker.Input({ text, final, _ ->
             if (text.isNotBlank()) {
                 words.add(text)
                 if (!final && SystemClock.uptimeMillis() - start > duration - 13000) late = true

@@ -33,6 +33,8 @@ class TinyAsr(assets: AssetManager) : AutoCloseable {
         check(model != 0L)
     }
 
+    data class Output(val text: String, val final: Boolean, val sentenceFinal: Boolean)
+
     inner class Stream(
         beam: Int = 2,
         vocabulary: String = "",
@@ -47,13 +49,23 @@ class TinyAsr(assets: AssetManager) : AutoCloseable {
         private val transcript = StreamingTranscript()
 
         fun push(samples: ShortArray?): String {
+            return pushDetailed(samples).text
+        }
+
+        fun pushDetailed(samples: ShortArray?): Output {
             check(handle != 0L && !finished)
             finished = samples == null
             val bytes = checkNotNull(feed(handle, samples))
-            if (bytes.size == 2 && bytes[0].toInt() == 91 && bytes[1].toInt() == 93) return ""
+            if (bytes.size == 2 && bytes[0].toInt() == 91 && bytes[1].toInt() == 93) {
+                return Output("", samples == null, false)
+            }
             val events = JSONArray(bytes.decodeToString())
             observe?.invoke(events)
-            return transcript.consume(events)
+            var sentenceFinal = false
+            for (i in 0 until events.length()) {
+                if (events.getJSONObject(i).getString("type") == "commit") sentenceFinal = true
+            }
+            return Output(transcript.consume(events), samples == null, sentenceFinal)
         }
 
         override fun close() {

@@ -104,49 +104,26 @@ internal fun formatSpeech(before: String, after: String, delta: String, first: B
 /** Holds TinyASR output until a complete sentence or the final flush. */
 internal class SentenceBuffer {
     private val pending = StringBuilder()
-    private val abbreviations = setOf("Mr", "Mrs", "Ms", "Dr", "Prof", "Sr", "Jr", "St", "vs", "etc", "e.g", "i.e")
 
-    fun append(delta: String, final: Boolean = false): List<String> {
-        if (delta.isNotEmpty()) pending.append(delta)
-        val complete = mutableListOf<String>()
-        while (true) {
-            val end = boundary(pending)
-            if (end < 0) break
-            complete += pending.substring(0, end)
-            pending.delete(0, end)
-            while (pending.firstOrNull()?.isWhitespace() == true) pending.deleteCharAt(0)
+    fun append(delta: String, final: Boolean = false, sentenceFinal: Boolean = false): List<String> {
+        if (delta.isNotEmpty()) {
+            val formatted = formatSpeech(pending.toString(), "", delta, pending.isEmpty(), false)
+            if (formatted.isNotEmpty()) pending.append(formatted)
+        }
+        if (sentenceFinal && pending.isNotBlank()) {
+            val sentence = pending.toString()
+            pending.setLength(0)
+            return listOf(sentence)
         }
         if (final && pending.isNotBlank()) {
-            complete += pending.toString()
+            val tail = pending.toString()
             pending.setLength(0)
-        } else if (final) {
-            pending.setLength(0)
+            return listOf(tail)
         }
-        return complete
+        if (final) pending.setLength(0)
+        return emptyList()
     }
 
     fun clear() = pending.setLength(0)
 
-    private fun boundary(text: CharSequence): Int {
-        for (i in text.indices) {
-            val mark = text[i]
-            if (mark !in ".!?" || i > 0 && text[i - 1] == '.') continue
-            if (mark == '.' && i > 0 && i + 1 < text.length &&
-                text[i - 1].isDigit() && text[i + 1].isDigit()) continue
-            if (mark == '.' && precedingWord(text, i) in abbreviations) continue
-            var next = i + 1
-            while (next < text.length && text[next] in "\"”’)]}") next++
-            if (next == text.length) return i + 1
-            if (!text[next].isWhitespace()) continue
-            while (next < text.length && text[next].isWhitespace()) next++
-            if (next == text.length || text[next].isUpperCase() || text[next].isDigit()) return i + 1
-        }
-        return -1
-    }
-
-    private fun precedingWord(text: CharSequence, end: Int): String {
-        var start = end
-        while (start > 0 && !text[start - 1].isWhitespace()) start--
-        return text.substring(start, end)
-    }
 }

@@ -24,7 +24,7 @@ internal class SpeechWorker(assets: AssetManager) : AutoCloseable {
     }
 
     inner class Input(
-        private val commit: (String, Boolean) -> Unit,
+        private val commit: (String, Boolean, Boolean) -> Unit,
         private val vocabulary: String = "",
         private val failure: () -> Unit
     ) {
@@ -95,13 +95,13 @@ internal class SpeechWorker(assets: AssetManager) : AutoCloseable {
                         val frame = frames.take()
                         if (cancelled) { frame.fill(0); return }
                         val final = frame === end
-                        val delta = try { stream.push(if (final) null else frame) }
+                        val output = try { stream.pushDetailed(if (final) null else frame) }
                             finally {
                                 frame.fill(0)
                                 if (frame.size == 320) reusable.offer(frame)
                             }
-                        if (final || delta.isNotBlank()) main.post {
-                            if (!cancelled) commit(delta, final)
+                        if (output.final || output.text.isNotBlank()) main.post {
+                            if (!cancelled) commit(output.text, output.final, output.sentenceFinal)
                         }
                         if (final) return
                     }
